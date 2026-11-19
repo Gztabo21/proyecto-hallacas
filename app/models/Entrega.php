@@ -52,7 +52,7 @@ class Entrega {
             Pago::create(['entrega_id'=>$id,'hallacas'=>$deltaH,'monto'=>$deltaM,'metodo'=>$metodo ?: 'abono','notes'=>$notes,'created_by'=>$userId]);
         }
     }
-    public static function registrarAbono(int $entregaId, int $hallacas, float $monto, string $metodo, ?string $notes, ?int $userId, string $moneda = 'VES', ?float $tasa = null, ?string $captura = null, ?string $referencia = null): void {
+    public static function registrarAbono(int $entregaId, int $hallacas, float $monto, string $metodo, ?string $notes, ?int $userId, string $moneda = 'VES', ?float $tasa = null, ?string $captura = null, ?string $referencia = null, ?string $fechaPago = null): void {
         $e = self::find($entregaId);
         if (!$e) return;
         $hp = $hallacas;
@@ -72,7 +72,8 @@ class Entrega {
             'captura'=>$captura,
             'status'=>'pendiente',
             'notes'=>$notes,
-            'created_by'=>$userId
+            'created_by'=>$userId,
+            'fecha_pago'=>$fechaPago,
         ]);
     }
     public static function delete(int $id): void { DB::query('DELETE FROM entregas WHERE id=?', [$id]); }

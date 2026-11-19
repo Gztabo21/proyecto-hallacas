@@ -8,7 +8,8 @@ $isUsd = ($p['moneda'] ?? '') === 'USD';
   <div class="col-lg-7">
     <div class="card p-3 shadow-sm">
       <dl class="row mb-0 small">
-        <dt class="col-sm-4">Fecha</dt><dd class="col-sm-8"><?= h($p['fecha']) ?></dd>
+        <dt class="col-sm-4">Pago realizado</dt><dd class="col-sm-8"><?= h(!empty($p['fecha_pago']) ? substr((string)$p['fecha_pago'], 0, 10) : substr((string)$p['fecha'], 0, 10)) ?></dd>
+        <dt class="col-sm-4">Registrado en sistema</dt><dd class="col-sm-8"><?= h($p['fecha']) ?></dd>
         <dt class="col-sm-4">Estado</dt><dd class="col-sm-8"><?= status_badge($p['status']) ?></dd>
         <dt class="col-sm-4">Jornada</dt><dd class="col-sm-8"><?= h($p['jornada_name']) ?> (<?= h($p['jornada_fecha'] ?? '') ?>)</dd>
         <dt class="col-sm-4">Misión</dt><dd class="col-sm-8"><?= h($p['mission_name']) ?></dd>

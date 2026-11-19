@@ -102,9 +102,15 @@ class DistributionController {
             self::redirectAfterAbono($e, $_POST['return_to'] ?? '');
             return;
         }
+        $fechaPago = parse_date_input((string)($_POST['fecha_pago'] ?? ''));
+        if ($fechaPago === null) {
+            flash('error', 'Indique la fecha en que se realizó el pago');
+            self::redirectAfterAbono($e, $_POST['return_to'] ?? '');
+            return;
+        }
         $tasa = (isset($_POST['tasa']) && $_POST['tasa'] !== '') ? (float)$_POST['tasa'] : null;
         $captura = self::captureFromUpload();
-        Entrega::registrarAbono($eid, $hall, $monto, $metodo, trim($_POST['notes'] ?? '') ?: null, Auth::user()['id'], $moneda, $tasa, $captura, $referencia !== '' ? $referencia : null);
+        Entrega::registrarAbono($eid, $hall, $monto, $metodo, trim($_POST['notes'] ?? '') ?: null, Auth::user()['id'], $moneda, $tasa, $captura, $referencia !== '' ? $referencia : null, $fechaPago);
         flash('success','Abono registrado');
         self::redirectAfterAbono($e, $_POST['return_to'] ?? '');
     }

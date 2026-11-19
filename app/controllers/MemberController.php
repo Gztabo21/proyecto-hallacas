@@ -1,7 +1,19 @@
 <?php
 class MemberController {
+    private static function requireMembersAccess(): void {
+        if (!Auth::canAccessMembersModule()) {
+            flash('error', 'No autorizado');
+            redirect('dashboard');
+            exit;
+        }
+    }
+
     private static function requireManager(): void {
-        require_role('admin', 'coordinator');
+        if (!Auth::canManageMembers()) {
+            flash('error', 'No autorizado');
+            redirect('members');
+            exit;
+        }
     }
 
     private static function findMember(int $id): ?array {
@@ -19,16 +31,24 @@ class MemberController {
         if (Auth::role() === 'coordinator' && (int)$member['mission_id'] === (int)Auth::missionId()) {
             return;
         }
+        if (Auth::isJornadaAdmin()) {
+            $allowed = User::missionIdsForJornadas(Auth::jornadaIds());
+            if (in_array((int)($member['mission_id'] ?? 0), $allowed, true)) {
+                return;
+            }
+        }
         flash('error', 'No autorizado');
         redirect('members');
         exit;
     }
 
     public static function index(): void {
-        self::requireManager();
+        self::requireMembersAccess();
         if (Auth::isAdmin()) {
             $members = User::all('member');
-        } else {
+        } elseif (Auth::isJornadaAdmin()) {
+            $members = User::membersInJornadas(Auth::jornadaIds());
+        } elseif (Auth::role() === 'coordinator') {
             $mid = (int)Auth::missionId();
             if (!$mid) {
                 flash('error', 'No tiene misión asignada');
@@ -36,6 +56,8 @@ class MemberController {
                 return;
             }
             $members = User::membersOfMission($mid);
+        } else {
+            $members = User::all('member');
         }
         include BASE_PATH . '/app/views/members/index.php';
     }

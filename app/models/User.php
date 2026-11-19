@@ -128,6 +128,40 @@ class User {
         )->fetchAll();
     }
 
+    /** Miembros (cualquier estado) en misiones asignadas a las jornadas indicadas. */
+    public static function membersInJornadas(array $jornadaIds): array {
+        $jornadaIds = array_values(array_unique(array_filter(array_map('intval', $jornadaIds))));
+        if ($jornadaIds === []) {
+            return [];
+        }
+        $placeholders = implode(',', array_fill(0, count($jornadaIds), '?'));
+        return DB::query(
+            "SELECT u.*, m.name AS mission_name
+             FROM users u
+             LEFT JOIN missions m ON m.id = u.mission_id
+             WHERE u.role = 'member'
+               AND u.mission_id IN (
+                 SELECT DISTINCT jm.mission_id FROM jornada_mision jm WHERE jm.jornada_id IN ($placeholders)
+               )
+             ORDER BY m.name, u.name",
+            $jornadaIds
+        )->fetchAll();
+    }
+
+    /** @return int[] */
+    public static function missionIdsForJornadas(array $jornadaIds): array {
+        $jornadaIds = array_values(array_unique(array_filter(array_map('intval', $jornadaIds))));
+        if ($jornadaIds === []) {
+            return [];
+        }
+        $placeholders = implode(',', array_fill(0, count($jornadaIds), '?'));
+        $rows = DB::query(
+            "SELECT DISTINCT mission_id FROM jornada_mision WHERE jornada_id IN ($placeholders)",
+            $jornadaIds
+        )->fetchAll();
+        return array_values(array_unique(array_map('intval', array_column($rows, 'mission_id'))));
+    }
+
     /** Miembros activos + coordinador de la misión (para distribuir hallacas). */
     public static function distributionRecipientsForMission(int $missionId): array {
         $byId = [];

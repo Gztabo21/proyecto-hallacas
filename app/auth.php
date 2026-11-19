@@ -35,6 +35,20 @@ class Auth {
         return in_array(self::role(), ['admin', 'coordinator', 'jornada_admin', 'purchase_admin', 'purchase_coordinator'], true);
     }
 
+    public static function canAccessMembersModule(): bool {
+        if (self::isAdmin() || self::isCoordinator() || self::isJornadaAdmin()) {
+            return true;
+        }
+        return self::can('miembros', 'create') || self::can('miembros', 'edit');
+    }
+
+    public static function canManageMembers(): bool {
+        if (self::isAdmin() || self::isCoordinator()) {
+            return true;
+        }
+        return self::can('miembros', 'create') || self::can('miembros', 'edit');
+    }
+
     public static function can(string $resource, string $action): bool {
         return RolePermission::allows(self::role(), $resource, $action);
     }

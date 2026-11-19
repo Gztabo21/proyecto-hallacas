@@ -495,6 +495,10 @@ jQuery(function($){
           <label class="form-label">Monto</label>
           <input type="number" step="0.01" name="monto" class="form-control" value="0" required>
         </div>
+        <div class="mb-3">
+          <label class="form-label">Fecha en que se realizó el pago <span class="text-danger">*</span></label>
+          <input type="date" name="fecha_pago" class="form-control" value="<?= h(date('Y-m-d')) ?>" required>
+        </div>
         <div class="mb-3" id="payTasaGroup">
           <label class="form-label">Tasa (Bs por USD)</label>
           <input type="number" step="0.0001" name="tasa" class="form-control" placeholder="Opcional para pagos en bolívares">
@@ -652,50 +656,47 @@ jQuery(function($){
    <table class="table table-sm table-bordered">
      <thead><tr><th>Miembro</th><th>Entregadas</th><th>Pagadas</th><th>Pendientes</th><th>Estado</th><th>Monto pagado</th><th>Acciones</th></tr></thead>
      <tbody>
-     <?php foreach ($members as $mem):
-        $e = $entregasByMember[$mem['id']] ?? null;
+     <?php
+     $membersConEntrega = [];
+     foreach ($members as $mem) {
+         $ent = $entregasByMember[$mem['id']] ?? null;
+         if ($ent && (int)$ent['mission_id'] === $mid) {
+             $membersConEntrega[] = $mem;
+         }
+     }
+     ?>
+     <?php if (empty($membersConEntrega)): ?>
+      <tr><td colspan="7" class="text-muted text-center small py-3">Nadie con entregas en esta misión. Use «Distribuir hallacas» arriba.</td></tr>
+     <?php endif; ?>
+     <?php foreach ($membersConEntrega as $mem):
+        $e = $entregasByMember[$mem['id']];
      ?>
       <tr>
         <td><?= h($mem['name']) ?></td>
-        <?php if ($e): ?>
-          <td><?= (int)$e['hallacas_entregadas'] ?></td>
-          <td><?= (int)$e['hallacas_pagadas'] ?></td>
-          <td><?= (int)$e['hallacas_entregadas']-(int)$e['hallacas_pagadas'] ?></td>
-          <td><?= status_badge($e['status']) ?></td>
-          <td><?= money($e['monto_pagado']) ?></td>
-          <td>
-            <?php if (Auth::isAdmin() || Auth::isCoordinator() || Auth::isJornadaAdmin()): ?>
-            <!-- Abono -->
-            <button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#paymentModal" data-entrega-id="<?= (int)$e['id'] ?>">Abonar</button>
-            <button type="button" class="btn btn-sm btn-outline-primary btn-correct-entrega"
-              data-bs-toggle="modal" data-bs-target="#correctEntregaModal"
-              data-entrega-id="<?= (int)$e['id'] ?>"
-              data-member-name="<?= h($mem['name']) ?>"
-              data-mission-name="<?= h($jm['mission_name']) ?>"
-              data-entregadas="<?= (int)$e['hallacas_entregadas'] ?>"
-              data-pagadas="<?= (int)$e['hallacas_pagadas'] ?>"
-              data-max="<?= (int)$remaining + (int)$e['hallacas_entregadas'] ?>">Corregir</button>
-            <form method="post" action="<?= url('entrega_delete') ?>" class="d-inline" onsubmit="return confirm('Eliminar entrega?')">
-              <input type="hidden" name="csrf" value="<?= csrf_token() ?>">
-              <input type="hidden" name="entrega_id" value="<?= (int)$e['id'] ?>">
-              <button class="btn btn-sm btn-outline-danger">Eliminar</button>
-            </form>
-            <?php if (!empty($e['notes'])): ?><div class="small text-muted mt-1"><?= h($e['notes']) ?></div><?php endif; ?>
-            <?php endif; ?>
-          </td>
-        <?php else: ?>
-          <td>0</td><td>0</td><td>0</td><td><?= status_badge('pendiente') ?></td><td><?= money(0) ?></td>
-          <td>
-            <?php if (($jornada['status']==='open') && (Auth::isAdmin() || Auth::isCoordinator() || Auth::isJornadaAdmin())): ?>
-            <button type="button" class="btn btn-sm btn-primary"
-              data-bs-toggle="modal" data-bs-target="#distributeModal"
-              data-mission-id="<?= (int)$mid ?>"
-              data-member-id="<?= (int)$mem['id'] ?>">Entregar</button>
-            <?php else: ?>
-            <span class="text-muted small">Sin entrega</span>
-            <?php endif; ?>
-          </td>
-        <?php endif; ?>
+        <td><?= (int)$e['hallacas_entregadas'] ?></td>
+        <td><?= (int)$e['hallacas_pagadas'] ?></td>
+        <td><?= (int)$e['hallacas_entregadas']-(int)$e['hallacas_pagadas'] ?></td>
+        <td><?= status_badge($e['status']) ?></td>
+        <td><?= money($e['monto_pagado']) ?></td>
+        <td>
+          <?php if (Auth::isAdmin() || Auth::isCoordinator() || Auth::isJornadaAdmin()): ?>
+          <button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#paymentModal" data-entrega-id="<?= (int)$e['id'] ?>">Abonar</button>
+          <button type="button" class="btn btn-sm btn-outline-primary btn-correct-entrega"
+            data-bs-toggle="modal" data-bs-target="#correctEntregaModal"
+            data-entrega-id="<?= (int)$e['id'] ?>"
+            data-member-name="<?= h($mem['name']) ?>"
+            data-mission-name="<?= h($jm['mission_name']) ?>"
+            data-entregadas="<?= (int)$e['hallacas_entregadas'] ?>"
+            data-pagadas="<?= (int)$e['hallacas_pagadas'] ?>"
+            data-max="<?= (int)$remaining + (int)$e['hallacas_entregadas'] ?>">Corregir</button>
+          <form method="post" action="<?= url('entrega_delete') ?>" class="d-inline" onsubmit="return confirm('Eliminar entrega?')">
+            <input type="hidden" name="csrf" value="<?= csrf_token() ?>">
+            <input type="hidden" name="entrega_id" value="<?= (int)$e['id'] ?>">
+            <button class="btn btn-sm btn-outline-danger">Eliminar</button>
+          </form>
+          <?php if (!empty($e['notes'])): ?><div class="small text-muted mt-1"><?= h($e['notes']) ?></div><?php endif; ?>
+          <?php endif; ?>
+        </td>
       </tr>
      <?php endforeach; ?>
      </tbody>

@@ -43,7 +43,7 @@
         <li class="nav-item"><a class="nav-link" href="<?= url('coordinators') ?>">Coordinadores</a></li>
         <li class="nav-item"><a class="nav-link" href="<?= url('role_permissions') ?>">Permisos</a></li>
         <?php endif; ?>
-        <?php if (Auth::isAdmin() || Auth::isCoordinator()): ?>
+        <?php if (Auth::canAccessMembersModule()): ?>
         <li class="nav-item"><a class="nav-link" href="<?= url('members') ?>">Miembros</a></li>
         <?php endif; ?>
         <?php if (Auth::can('pagos', 'create') || Auth::can('pagos', 'edit') || Auth::isAdmin()): ?>

@@ -105,11 +105,11 @@
     <?php else: ?>
     <div class="table-responsive">
     <table class="table table-sm table-striped mb-0">
-     <thead><tr><th>Fecha</th><th>Jornada</th><th>Misión</th><th>Miembro</th><th>Hallacas</th><th>Monto</th></tr></thead>
+     <thead><tr><th>Pago realizado</th><th>Jornada</th><th>Misión</th><th>Miembro</th><th>Hallacas</th><th>Monto</th></tr></thead>
      <tbody>
      <?php foreach ($pagosPendientes as $pp): ?>
      <tr>
-       <td><?= h($pp['fecha']) ?></td>
+       <td><?= h(!empty($pp['fecha_pago']) ? substr((string)$pp['fecha_pago'], 0, 10) : substr((string)$pp['fecha'], 0, 10)) ?></td>
        <td><?= h($pp['jornada_name']) ?></td>
        <td><?= h($pp['mission_name']) ?></td>
        <td><?= h($pp['member_name']) ?></td>

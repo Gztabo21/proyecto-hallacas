@@ -140,6 +140,7 @@ class PaymentController {
         array $paginationExtra = [],
         ?array $historialFilters = null
     ): array {
+        Pago::ensureSchema();
         $historialFilters ??= self::historialFiltersFromRequest();
         if ($paginationRoute === 'jornada_show' && empty($historialFilters['jornada_id'])) {
             $embedJid = (int)($paginationExtra['id'] ?? 0);
@@ -393,6 +394,15 @@ class PaymentController {
             ]));
             return;
         }
+        $fechaPago = parse_date_input((string)($_POST['fecha_pago'] ?? ''));
+        if ($fechaPago === null) {
+            flash('error', 'Indique la fecha en que se realizó el pago');
+            redirect('payment_edit', array_filter([
+                'id' => $id,
+                'jornada_id' => (int)($_POST['return_jornada_id'] ?? 0) ?: null,
+            ]));
+            return;
+        }
         $tasa = (isset($_POST['tasa']) && $_POST['tasa'] !== '') ? (float)$_POST['tasa'] : null;
         $captura = self::captureFromUpload();
         $payload = [
@@ -404,6 +414,7 @@ class PaymentController {
             'tasa' => $tasa,
             'notes' => trim($_POST['notes'] ?? '') ?: null,
             'correccion_nota' => trim($_POST['correccion_nota'] ?? ''),
+            'fecha_pago' => $fechaPago,
         ];
         if ($captura !== null) {
             $payload['captura'] = $captura;

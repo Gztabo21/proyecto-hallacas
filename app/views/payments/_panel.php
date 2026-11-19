@@ -15,11 +15,11 @@ $hideJornadaCol = $paymentsEmbedded;
           <?php else: ?>
           <div class="table-responsive">
           <table class="table table-striped table-sm align-middle mb-0">
-           <thead><tr><th>Fecha</th><?php if (!$hideJornadaCol): ?><th>Jornada</th><?php endif; ?><th>Misión</th><th>Miembro</th><th>Hall.</th><th>Monto</th><th>Mon.</th><th>Método</th><th>Referencia</th><th></th></tr></thead>
+           <thead><tr><th>Pago realizado</th><?php if (!$hideJornadaCol): ?><th>Jornada</th><?php endif; ?><th>Misión</th><th>Miembro</th><th>Hall.</th><th>Monto</th><th>Mon.</th><th>Método</th><th>Referencia</th><th></th></tr></thead>
            <tbody>
            <?php foreach ($pagosPendientes as $pp): ?>
            <tr>
-             <td><?= h($pp['fecha']) ?></td>
+             <td><?= h(!empty($pp['fecha_pago']) ? substr((string)$pp['fecha_pago'], 0, 10) : substr((string)$pp['fecha'], 0, 10)) ?></td>
              <?php if (!$hideJornadaCol): ?><td><?= h($pp['jornada_name']) ?></td><?php endif; ?>
              <td><?= h($pp['mission_name']) ?></td>
              <td><?= h($pp['member_name']) ?></td>
@@ -29,6 +29,9 @@ $hideJornadaCol = $paymentsEmbedded;
              <td><?= h($pp['metodo']) ?></td>
              <td><?= h($pp['referencia'] ?? '—') ?></td>
              <td class="text-nowrap">
+               <?php if (PaymentController::canEditPayment($pp)): ?>
+               <a class="btn btn-sm btn-outline-primary" href="<?= url('payment_edit', array_filter(['id' => (int)$pp['id'], 'jornada_id' => $returnJornadaId ?: null])) ?>">Editar</a>
+               <?php endif; ?>
                <?php if (Auth::can('pagos', 'edit')): ?>
                <form method="post" action="<?= url('payment_confirm') ?>" class="d-inline">
                  <input type="hidden" name="csrf" value="<?= csrf_token() ?>">
@@ -317,6 +320,10 @@ $historialPagination = [
         <div class="mb-3">
           <label class="form-label">Monto</label>
           <input type="number" step="0.01" name="monto" class="form-control" value="0" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Fecha en que se realizó el pago <span class="text-danger">*</span></label>
+          <input type="date" name="fecha_pago" id="pay_fecha_pago" class="form-control" value="<?= h(date('Y-m-d')) ?>" required>
         </div>
         <div class="mb-3" id="payTasaGroup">
           <label class="form-label">Tasa (Bs por USD)</label>

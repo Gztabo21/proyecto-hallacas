@@ -9,11 +9,11 @@ $histPreserve = $historialPagination['filters'] ?? [];
 <?php else: ?>
 <div class="table-responsive">
 <table class="table table-striped table-sm">
- <thead><tr><th>Fecha</th><?php if (!$hideJornadaCol): ?><th>Jornada</th><?php endif; ?><th>Misión</th><th>Miembro</th><th>Hallacas</th><th>Monto</th><th>Moneda</th><th>Monto (USD)</th><th>Método</th><th>Referencia</th><th>Estado</th><th>Registrado por</th><th>Confirmado por</th><th>Notas</th><th></th></tr></thead>
+ <thead><tr><th>Pago realizado</th><?php if (!$hideJornadaCol): ?><th>Jornada</th><?php endif; ?><th>Misión</th><th>Miembro</th><th>Hallacas</th><th>Monto</th><th>Moneda</th><th>Monto (USD)</th><th>Método</th><th>Referencia</th><th>Estado</th><th>Registrado por</th><th>Confirmado por</th><th>Notas</th><th></th></tr></thead>
  <tbody>
  <?php foreach ($recientes as $p): ?>
  <tr>
-   <td><?= h($p['fecha']) ?></td>
+   <td><?= h(!empty($p['fecha_pago']) ? substr((string)$p['fecha_pago'], 0, 10) : substr((string)$p['fecha'], 0, 10)) ?></td>
    <?php if (!$hideJornadaCol): ?><td><?= h($p['jornada_name']) ?></td><?php endif; ?>
    <td><?= h($p['mission_name']) ?></td>
    <td><?= h($p['member_name']) ?></td>

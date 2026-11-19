@@ -39,6 +39,18 @@ foreach ($methods as $pm) {
       <label class="form-label">Monto</label>
       <input type="number" step="0.01" name="monto" class="form-control" min="0" value="<?= h((string)$p['monto']) ?>" required>
     </div>
+    <div class="col-md-4">
+      <label class="form-label">Fecha en que se realizó el pago <span class="text-danger">*</span></label>
+      <?php
+      $fp = $p['fecha_pago'] ?? '';
+      if ($fp !== '' && strlen($fp) >= 10) {
+          $fp = substr((string)$fp, 0, 10);
+      } elseif ($fp === '' && !empty($p['fecha'])) {
+          $fp = substr((string)$p['fecha'], 0, 10);
+      }
+      ?>
+      <input type="date" name="fecha_pago" class="form-control" value="<?= h($fp) ?>" required>
+    </div>
     <div class="col-md-4" id="editTasaGroup">
       <label class="form-label">Tasa (Bs por USD)</label>
       <input type="number" step="0.0001" name="tasa" class="form-control" value="<?= $p['tasa'] !== null && $p['tasa'] !== '' ? h((string)$p['tasa']) : '' ?>">

@@ -29,12 +29,20 @@ class Pago {
         if (!isset($cols['captura'])) {
             DB::query('ALTER TABLE pagos ADD COLUMN captura LONGTEXT NULL AFTER tasa');
         }
+        if (!isset($cols['fecha_pago'])) {
+            DB::query('ALTER TABLE pagos ADD COLUMN fecha_pago DATE NULL AFTER fecha');
+            DB::query('UPDATE pagos SET fecha_pago = DATE(fecha) WHERE fecha_pago IS NULL');
+        }
     }
 
     public static function create(array $data): int {
         self::ensureSchema();
+        $fechaPago = $data['fecha_pago'] ?? null;
+        if ($fechaPago === null || $fechaPago === '') {
+            $fechaPago = date('Y-m-d');
+        }
         DB::query(
-            'INSERT INTO pagos (entrega_id,hallacas,monto,moneda,metodo,referencia,tasa,captura,status,notes,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+            'INSERT INTO pagos (entrega_id,hallacas,monto,moneda,metodo,referencia,tasa,captura,status,notes,created_by,fecha_pago) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
             [
                 $data['entrega_id'],
                 $data['hallacas'] ?? 0,
@@ -46,7 +54,8 @@ class Pago {
                 $data['captura'] ?? null,
                 $data['status'] ?? 'pendiente',
                 $data['notes'] ?? null,
-                $data['created_by'] ?? null
+                $data['created_by'] ?? null,
+                $fechaPago,
             ]
         );
         return (int)DB::connect()->lastInsertId();
@@ -211,6 +220,15 @@ class Pago {
             ? ($data['tasa'] !== null && $data['tasa'] !== '' ? (float)$data['tasa'] : null)
             : ($p['tasa'] !== null && $p['tasa'] !== '' ? (float)$p['tasa'] : null);
         $notes = array_key_exists('notes', $data) ? $data['notes'] : $p['notes'];
+        $fechaPago = array_key_exists('fecha_pago', $data)
+            ? ($data['fecha_pago'] !== null && $data['fecha_pago'] !== '' ? $data['fecha_pago'] : null)
+            : ($p['fecha_pago'] ?? null);
+        if ($fechaPago !== null && parse_date_input((string)$fechaPago) === null) {
+            return 'Fecha de pago inválida';
+        }
+        if ($fechaPago !== null) {
+            $fechaPago = parse_date_input((string)$fechaPago);
+        }
         if (!empty($data['correccion_nota'])) {
             $line = 'Corrección: ' . trim((string)$data['correccion_nota']);
             $prev = trim((string)($notes ?? ''));
@@ -219,13 +237,13 @@ class Pago {
         $captura = array_key_exists('captura', $data) ? $data['captura'] : null;
         if ($captura !== null) {
             DB::query(
-                'UPDATE pagos SET hallacas=?, monto=?, moneda=?, metodo=?, referencia=?, tasa=?, notes=?, captura=? WHERE id=?',
-                [$hall, $monto, $moneda, $metodo, $referencia, $tasa, $notes, $captura, $id]
+                'UPDATE pagos SET hallacas=?, monto=?, moneda=?, metodo=?, referencia=?, tasa=?, notes=?, captura=?, fecha_pago=? WHERE id=?',
+                [$hall, $monto, $moneda, $metodo, $referencia, $tasa, $notes, $captura, $fechaPago, $id]
             );
         } else {
             DB::query(
-                'UPDATE pagos SET hallacas=?, monto=?, moneda=?, metodo=?, referencia=?, tasa=?, notes=? WHERE id=?',
-                [$hall, $monto, $moneda, $metodo, $referencia, $tasa, $notes, $id]
+                'UPDATE pagos SET hallacas=?, monto=?, moneda=?, metodo=?, referencia=?, tasa=?, notes=?, fecha_pago=? WHERE id=?',
+                [$hall, $monto, $moneda, $metodo, $referencia, $tasa, $notes, $fechaPago, $id]
             );
         }
         if (($p['status'] ?? '') === 'confirmado') {

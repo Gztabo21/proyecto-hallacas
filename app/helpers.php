@@ -141,6 +141,19 @@ function role_label(string $role): string {
     return app_roles()[$role] ?? $role;
 }
 
+/** @return string|null Fecha Y-m-d o null si vacía o inválida */
+function parse_date_input(string $input): ?string {
+    $input = trim($input);
+    if ($input === '') {
+        return null;
+    }
+    $d = DateTime::createFromFormat('Y-m-d', $input);
+    if (!$d || $d->format('Y-m-d') !== $input) {
+        return null;
+    }
+    return $input;
+}
+
 function payment_requires_referencia(string $metodo): bool {
     $m = mb_strtolower(trim($metodo), 'UTF-8');
     if ($m === '') {

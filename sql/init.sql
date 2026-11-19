@@ -104,6 +104,7 @@ CREATE TABLE IF NOT EXISTS pagos (
   captura LONGTEXT NULL,
   status ENUM('pendiente','confirmado') NOT NULL DEFAULT 'pendiente',
   fecha DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  fecha_pago DATE NULL,
   confirmado_at DATETIME NULL,
   notes TEXT NULL,
   created_by INT NULL,
