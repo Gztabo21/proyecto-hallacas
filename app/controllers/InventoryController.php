@@ -195,6 +195,7 @@ class InventoryController {
             'product_id' => $filters['product_id'] ?? null,
             'jornada_id' => $filters['jornada_id'] ?? null,
             'purchase_id' => $filters['purchase_id'] ?? null,
+            'tipo' => $filters['tipo'] ?? null,
         ], static fn($v) => $v !== null && $v !== '');
         $page = pagination_page('p');
         $per = 29;
@@ -210,12 +211,13 @@ class InventoryController {
                 'product_id' => $filters['product_id'] ?? null,
                 'jornada_id' => $filters['jornada_id'] ?? null,
                 'purchase_id' => $filters['purchase_id'] ?? null,
+                'tipo' => $filters['tipo'] ?? null,
             ]),
         ];
         include BASE_PATH . '/app/views/inventory/movements.php';
     }
 
-    /** @return array{product_id:?int,jornada_id:?int,purchase_id:?int} */
+    /** @return array{product_id:?int,jornada_id:?int,purchase_id:?int,tipo:?string} */
     private static function movementFiltersFromRequest(): array {
         $filters = [];
         if (!empty($_GET['product_id'])) {
@@ -227,10 +229,17 @@ class InventoryController {
         if (!empty($_GET['purchase_id'])) {
             $filters['purchase_id'] = (int)$_GET['purchase_id'];
         }
+        if (!empty($_GET['tipo'])) {
+            $tipo = (string)$_GET['tipo'];
+            if (InventoryMovement::isValidTipoFilter($tipo)) {
+                $filters['tipo'] = $tipo;
+            }
+        }
         return [
             'product_id' => $filters['product_id'] ?? null,
             'jornada_id' => $filters['jornada_id'] ?? null,
             'purchase_id' => $filters['purchase_id'] ?? null,
+            'tipo' => $filters['tipo'] ?? null,
         ];
     }
 
@@ -255,6 +264,9 @@ class InventoryController {
         }
         if (!empty($filters['purchase_id'])) {
             $parts[] = 'Compra/donación #' . (int)$filters['purchase_id'];
+        }
+        if (!empty($filters['tipo'])) {
+            $parts[] = 'Tipo: ' . InventoryMovement::tipoLabel((string)$filters['tipo']);
         }
         return $parts !== [] ? implode(' · ', $parts) : 'Sin filtros';
     }
@@ -302,29 +314,20 @@ class InventoryController {
             return;
         }
         $filters = self::movementFiltersFromRequest();
-        $query = array_filter([
+        $filterArgs = array_filter([
             'product_id' => $filters['product_id'],
             'jornada_id' => $filters['jornada_id'],
             'purchase_id' => $filters['purchase_id'],
-        ], fn($v) => $v !== null && $v !== '');
-        if (!self::requireDompdfOrRedirect('inventory_movements', $query)) {
+            'tipo' => $filters['tipo'],
+        ], static fn($v) => $v !== null && $v !== '');
+        if (!self::requireDompdfOrRedirect('inventory_movements', $filterArgs)) {
             return;
-        }
-        $filterArgs = [];
-        if ($filters['product_id']) {
-            $filterArgs['product_id'] = $filters['product_id'];
-        }
-        if ($filters['jornada_id']) {
-            $filterArgs['jornada_id'] = $filters['jornada_id'];
         }
         $total = InventoryMovement::count($filterArgs);
         $movements = InventoryMovement::all($filterArgs, min(5000, max(1, $total)), 0);
         $products = InventoryProduct::all();
         $jornadas = Jornada::all();
         $refCostByProduct = InventoryMovement::latestCostByProduct();
-        if ($filters['purchase_id']) {
-            $filterArgs['purchase_id'] = $filters['purchase_id'];
-        }
         $filterLabel = self::movementFilterLabel($filterArgs, $products, $jornadas);
         $generatedAt = date('Y-m-d H:i');
         ob_start();
@@ -343,6 +346,7 @@ class InventoryController {
             'product_id' => $filters['product_id'],
             'jornada_id' => $filters['jornada_id'],
             'purchase_id' => $filters['purchase_id'],
+            'tipo' => $filters['tipo'],
         ], static fn($v) => $v !== null && $v !== '');
         $total = InventoryMovement::count($filterArgs);
         $movements = InventoryMovement::all($filterArgs, min(10000, max(1, $total)), 0);

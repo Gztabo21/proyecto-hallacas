@@ -7,7 +7,8 @@ $pdfParams = array_filter([
     'product_id' => isset($_GET['product_id']) && $_GET['product_id'] !== '' ? (int)$_GET['product_id'] : null,
     'jornada_id' => isset($_GET['jornada_id']) && $_GET['jornada_id'] !== '' ? (int)$_GET['jornada_id'] : null,
     'purchase_id' => isset($_GET['purchase_id']) && $_GET['purchase_id'] !== '' ? (int)$_GET['purchase_id'] : null,
-], fn($v) => $v !== null);
+    'tipo' => isset($_GET['tipo']) && $_GET['tipo'] !== '' ? (string)$_GET['tipo'] : null,
+], fn($v) => $v !== null && $v !== '');
 $jornadas = $jornadas ?? [];
 ?>
 <div class="d-flex flex-column flex-sm-row justify-content-between align-items-stretch align-items-sm-center gap-2 mb-2">
@@ -23,7 +24,8 @@ $jornadas = $jornadas ?? [];
         'product_id' => isset($_GET['product_id']) && $_GET['product_id'] !== '' ? (int)$_GET['product_id'] : null,
         'jornada_id' => isset($_GET['jornada_id']) && $_GET['jornada_id'] !== '' ? (int)$_GET['jornada_id'] : null,
         'purchase_id' => isset($_GET['purchase_id']) && $_GET['purchase_id'] !== '' ? (int)$_GET['purchase_id'] : null,
-    ], fn($v) => $v !== null);
+        'tipo' => isset($_GET['tipo']) && $_GET['tipo'] !== '' ? (string)$_GET['tipo'] : null,
+    ], fn($v) => $v !== null && $v !== '');
     ?>
     <a class="btn btn-outline-success btn-sm" href="<?= url('inventory_movements_export', $excelParams) ?>">Exportar Excel</a>
     <?php endif; ?>
@@ -49,9 +51,13 @@ $movTo = min($movTotal, $movPage * $movPerPage);
   <?php endif; ?>
   <?php
   $selectedJornadaId = isset($_GET['jornada_id']) && $_GET['jornada_id'] !== '' ? (int)$_GET['jornada_id'] : 0;
+  $selectedTipo = isset($_GET['tipo']) && $_GET['tipo'] !== '' ? (string)$_GET['tipo'] : '';
+  if ($selectedTipo !== '' && !InventoryMovement::isValidTipoFilter($selectedTipo)) {
+      $selectedTipo = '';
+  }
   ?>
   <div class="row g-2 align-items-end">
-    <div class="col-md-4">
+    <div class="col-md-4 col-lg-3">
       <label class="form-label" for="productFilterSelect">Producto</label>
       <select name="product_id" id="productFilterSelect" class="form-select">
         <option value=""></option>
@@ -60,7 +66,16 @@ $movTo = min($movTotal, $movPage * $movPerPage);
         <?php endforeach; ?>
       </select>
     </div>
-    <div class="col-md-4">
+    <div class="col-md-4 col-lg-3">
+      <label class="form-label" for="tipoFilterSelect">Tipo de movimiento</label>
+      <select name="tipo" id="tipoFilterSelect" class="form-select">
+        <option value=""></option>
+        <?php foreach (InventoryMovement::tipoLabels() as $slug => $label): ?>
+        <option value="<?= h($slug) ?>" <?= $selectedTipo === $slug ? 'selected' : '' ?>><?= h($label) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </div>
+    <div class="col-md-4 col-lg-3">
       <label class="form-label" for="jornadaFilterSelect">Jornada</label>
       <select name="jornada_id" id="jornadaFilterSelect" class="form-select">
         <option value=""></option>
@@ -69,7 +84,7 @@ $movTo = min($movTotal, $movPage * $movPerPage);
         <?php endforeach; ?>
       </select>
     </div>
-    <div class="col-md-2">
+    <div class="col-md-4 col-lg-2">
       <button class="btn btn-primary w-100">Filtrar</button>
     </div>
   </div>
@@ -166,6 +181,7 @@ jQuery(function($) {
     });
   }
   initMovementFilterSelect('#productFilterSelect', 'Todos los productos');
+  initMovementFilterSelect('#tipoFilterSelect', 'Todos los tipos');
   initMovementFilterSelect('#jornadaFilterSelect', 'Todas las jornadas');
 });
 </script>

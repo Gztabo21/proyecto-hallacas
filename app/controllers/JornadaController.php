@@ -29,6 +29,7 @@ class JornadaController {
             $params = [];
         }
         $aggMap = Entrega::aggregateMoneyByJornada($where, $params);
+        $extraMap = Entrega::aggregateExtraCobroByJornada($where, $params);
         foreach ($jornadas as &$j) {
             $a = $aggMap[(int)$j['id']] ?? [
                 'general' => 0.0,
@@ -36,12 +37,15 @@ class JornadaController {
                 'pendiente' => 0.0,
                 'hallacas_entregadas' => 0,
                 'hallacas_pagadas' => 0,
+                'hallacas_pendientes' => 0,
             ];
             $j['general'] = (float)$a['general'];
             $j['pagado'] = (float)$a['pagado'];
             $j['pendiente'] = (float)$a['pendiente'];
             $j['hallacas_entregadas'] = (int)$a['hallacas_entregadas'];
             $j['hallacas_pagadas'] = (int)$a['hallacas_pagadas'];
+            $j['hallacas_pendientes'] = (int)($a['hallacas_pendientes'] ?? max(0, $j['hallacas_entregadas'] - $j['hallacas_pagadas']));
+            $j['extra_cobro_usd'] = (float)($extraMap[(int)$j['id']] ?? 0.0);
             $precio = (float)($j['precio_hallaca'] ?? 0);
             $hechas = Jornada::totalHechasFromRow($j);
             $j['hallacas_realizadas'] = $hechas;
@@ -54,6 +58,8 @@ class JornadaController {
         $totalesPagado = 0.0;
         $totalesPendiente = 0.0;
         $totalesHallacasEntregadas = 0;
+        $totalesHallacasPendientes = 0;
+        $totalesExtraCobro = 0.0;
         $totalesHallacasRealizadas = 0;
         $jornadasSinTotalHechas = 0;
         foreach ($jornadas as $j) {
@@ -61,6 +67,8 @@ class JornadaController {
             $totalesPagado += (float)($j['pagado'] ?? 0);
             $totalesPendiente += (float)($j['pendiente'] ?? 0);
             $totalesHallacasEntregadas += (int)($j['hallacas_entregadas'] ?? 0);
+            $totalesHallacasPendientes += (int)($j['hallacas_pendientes'] ?? 0);
+            $totalesExtraCobro += (float)($j['extra_cobro_usd'] ?? 0);
             if ($j['hallacas_realizadas'] !== null) {
                 $totalesHallacasRealizadas += (int)$j['hallacas_realizadas'];
             } else {

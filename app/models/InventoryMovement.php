@@ -1,14 +1,23 @@
 <?php
 class InventoryMovement {
     public static function tipoLabel(string $tipo): string {
-        $map = [
+        $map = self::tipoLabels();
+        return $map[$tipo] ?? $tipo;
+    }
+
+    /** @return array<string,string> slug => etiqueta */
+    public static function tipoLabels(): array {
+        return [
             'stock_inicial' => 'Stock inicial',
             'compra' => 'Compra',
             'salida_jornada' => 'Salida a jornada',
             'devolucion_jornada' => 'Excedente / devolución',
             'ajuste' => 'Ajuste',
         ];
-        return $map[$tipo] ?? $tipo;
+    }
+
+    public static function isValidTipoFilter(string $tipo): bool {
+        return isset(self::tipoLabels()[$tipo]);
     }
 
     /** @param array<string,mixed> $movement */
@@ -297,6 +306,10 @@ class InventoryMovement {
         if (!empty($filters['purchase_id'])) {
             $where .= ' AND purchase_id = ?';
             $p[] = (int)$filters['purchase_id'];
+        }
+        if (!empty($filters['tipo'])) {
+            $where .= ' AND tipo = ?';
+            $p[] = $filters['tipo'];
         }
         return (int)DB::query("SELECT COUNT(*) c FROM inventory_movements $where", $p)->fetch()['c'];
     }

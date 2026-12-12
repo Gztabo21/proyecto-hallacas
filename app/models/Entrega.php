@@ -123,10 +123,20 @@ class Entrega {
         $sql .= ' COALESCE(SUM(e.hallacas_entregadas), 0) AS hallacas_entregadas,
                   COALESCE(SUM(e.hallacas_pagadas), 0) AS hallacas_pagadas,
                   COALESCE(SUM(e.hallacas_entregadas * e.precio_unitario), 0) AS general,
+                  COALESCE(SUM(
+                    GREATEST(0, e.hallacas_entregadas - e.hallacas_pagadas) * e.precio_unitario
+                  ), 0) AS pendiente_distrib,
                   COALESCE(SUM(COALESCE(pc.pagado_confirmado, 0)), 0) AS pagado
                   FROM entregas e
                   LEFT JOIN (
-                      SELECT entrega_id, SUM(monto) AS pagado_confirmado
+                      SELECT entrega_id,
+                        SUM(
+                          CASE
+                            WHEN moneda = "USD" THEN monto
+                            WHEN tasa IS NOT NULL AND tasa > 0 THEN monto / tasa
+                            ELSE 0
+                          END
+                        ) AS pagado_confirmado
                       FROM pagos WHERE status = "confirmado"
                       GROUP BY entrega_id
                   ) pc ON pc.entrega_id = e.id
@@ -151,14 +161,50 @@ class Entrega {
     private static function normalizeMoneyAggregateRow(array $row): array {
         $general = (float)($row['general'] ?? 0);
         $pagado = (float)($row['pagado'] ?? 0);
-        $pendiente = max(0.0, $general - $pagado);
+        $entregadas = (int)($row['hallacas_entregadas'] ?? 0);
+        $pagadas = (int)($row['hallacas_pagadas'] ?? 0);
+        $hallacasPendientes = max(0, $entregadas - $pagadas);
+        $pendienteDistrib = (float)($row['pendiente_distrib'] ?? 0);
+        $pendiente = $pendienteDistrib > 0.0001
+            ? $pendienteDistrib
+            : max(0.0, $general - $pagado);
         return [
-            'hallacas_entregadas' => (int)($row['hallacas_entregadas'] ?? 0),
-            'hallacas_pagadas' => (int)($row['hallacas_pagadas'] ?? 0),
+            'hallacas_entregadas' => $entregadas,
+            'hallacas_pagadas' => $pagadas,
+            'hallacas_pendientes' => $hallacasPendientes,
             'general' => $general,
             'pagado' => $pagado,
             'pendiente' => $pendiente,
+            'pendiente_distrib' => $pendienteDistrib,
         ];
+    }
+
+    /**
+     * Suma en USD el cobro por encima del precio de la jornada (p. ej. crédito a 2,50 $ con jornada a 1,50 $).
+     *
+     * @return array<int, float> jornada_id => USD
+     */
+    public static function aggregateExtraCobroByJornada(string $where, array $params): array {
+        $sql = 'SELECT e.jornada_id,
+                COALESCE(SUM(
+                  CASE
+                    WHEN p.moneda = "USD" THEN GREATEST(0, p.monto - p.hallacas * j.precio_hallaca)
+                    WHEN p.tasa IS NOT NULL AND p.tasa > 0 THEN GREATEST(0, (p.monto / p.tasa) - p.hallacas * j.precio_hallaca)
+                    ELSE 0
+                  END
+                ), 0) AS extra_usd
+                FROM pagos p
+                INNER JOIN entregas e ON e.id = p.entrega_id
+                INNER JOIN jornadas j ON j.id = e.jornada_id
+                ' . $where . '
+                AND p.status = "confirmado"
+                GROUP BY e.jornada_id';
+        $rows = DB::query($sql, $params)->fetchAll();
+        $map = [];
+        foreach ($rows as $row) {
+            $map[(int)$row['jornada_id']] = (float)$row['extra_usd'];
+        }
+        return $map;
     }
 
     /** @return array{general: float, pagado: float, pendiente: float} */

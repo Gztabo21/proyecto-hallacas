@@ -5,24 +5,26 @@
  <a class="btn btn-primary" href="<?= url('jornada_create') ?>">Nueva jornada</a>
  <?php endif; ?>
 </div>
-<p class="text-muted small mb-2">Montos por hallacas <strong>entregadas a miembros</strong> (cantidad × precio unitario en USD). <strong>Total = cobrado + pendiente</strong> (cobrado = pagos confirmados).</p>
+<p class="text-muted small mb-2">Montos por hallacas <strong>entregadas a miembros</strong> (cantidad × precio unitario en USD). <strong>Cobrado</strong> = pagos confirmados convertidos a USD (Bs ÷ tasa). <strong>Pendiente</strong> = hallacas sin cancelar × precio de entrega (estado de distribución). <strong>Ganancia</strong> = lo cobrado por encima del precio de la jornada (p. ej. crédito a 2,50 $).</p>
 <div class="row g-3 mb-3">
   <div class="col-md-3"><div class="card"><div class="card-body"><h6 class="text-muted small mb-1">Hallacas realizadas</h6><h3 class="mb-0"><?= (int)($totalesHallacasRealizadas ?? 0) ?></h3><p class="small text-muted mb-0">Suma del total hecho por jornada<?= ($jornadasSinTotalHechas ?? 0) > 0 ? ' (' . (int)$jornadasSinTotalHechas . ' sin registrar)' : '' ?></p></div></div></div>
   <div class="col-md-3"><div class="card border-primary"><div class="card-body"><h6 class="text-muted small mb-1">Total entregado</h6><h3 class="mb-0"><?= money($totalesGeneral ?? 0) ?></h3><p class="small text-muted mb-0"><?= (int)($totalesHallacasEntregadas ?? 0) ?> hall. a miembros</p></div></div></div>
-  <div class="col-md-3"><div class="card"><div class="card-body"><h6 class="text-muted small mb-1">Cobrado (confirmado)</h6><h3 class="mb-0"><?= money($totalesPagado ?? 0) ?></h3></div></div></div>
-  <div class="col-md-3"><div class="card"><div class="card-body"><h6 class="text-muted small mb-1">Pendiente de cobro</h6><h3 class="mb-0"><?= money($totalesPendiente ?? 0) ?></h3><p class="small text-muted mb-0">= total − cobrado</p></div></div></div>
+  <div class="col-md-3"><div class="card"><div class="card-body"><h6 class="text-muted small mb-1">Cobrado (USD)</h6><h3 class="mb-0"><?= money($totalesPagado ?? 0) ?></h3><p class="small text-muted mb-0">Pagos confirmados</p></div></div></div>
+  <div class="col-md-3"><div class="card"><div class="card-body"><h6 class="text-muted small mb-1">Hallacas por cancelar</h6><h3 class="mb-0"><?= (int)($totalesHallacasPendientes ?? 0) ?></h3><p class="small text-muted mb-0"><?= money($totalesPendiente ?? 0) ?> pendiente</p></div></div></div>
 </div>
 <div class="table-responsive">
 <table class="table table-striped table-hover">
- <thead><tr><th>ID</th><th>Nombre</th><th>Fecha</th><th class="text-end">Hall. realizadas</th><th class="text-end">Hall. entreg.</th><th class="text-end">Precio (USD)</th><th class="text-end">Total</th><th class="text-end">Cobrado</th><th class="text-end">Pendiente</th><th>Estado</th><th>Acciones</th></tr></thead>
+ <thead><tr><th>ID</th><th>Nombre</th><th>Fecha</th><th class="text-end">Hall. realizadas</th><th class="text-end">Hall. entreg.</th><th class="text-end">Hall. pend.</th><th class="text-end">Precio (USD)</th><th class="text-end">Total</th><th class="text-end">Cobrado (USD)</th><th class="text-end">Pendiente</th><th class="text-end" title="Cobro por encima del precio de la jornada">Ganancia</th><th>Estado</th><th>Acciones</th></tr></thead>
  <tbody>
  <?php
- $sumGeneral = $sumPagado = $sumPendiente = $sumHall = $sumRealizadas = 0;
+ $sumGeneral = $sumPagado = $sumPendiente = $sumHall = $sumHallPend = $sumExtra = $sumRealizadas = 0;
  foreach ($jornadas as $j):
    $sumGeneral += (float)($j['general'] ?? 0);
    $sumPagado += (float)($j['pagado'] ?? 0);
    $sumPendiente += (float)($j['pendiente'] ?? 0);
    $sumHall += (int)($j['hallacas_entregadas'] ?? 0);
+   $sumHallPend += (int)($j['hallacas_pendientes'] ?? 0);
+   $sumExtra += (float)($j['extra_cobro_usd'] ?? 0);
    if ($j['hallacas_realizadas'] !== null) {
        $sumRealizadas += (int)$j['hallacas_realizadas'];
    }
@@ -33,6 +35,7 @@
    <td><?= h($j['fecha']) ?></td>
      <td class="text-end"><?= $j['hallacas_realizadas'] !== null ? (int)$j['hallacas_realizadas'] : '—' ?></td>
      <td class="text-end"><?= (int)($j['hallacas_entregadas'] ?? 0) ?></td>
+     <td class="text-end"><?php $hp = (int)($j['hallacas_pendientes'] ?? 0); ?><?= $hp > 0 ? '<strong>' . $hp . '</strong>' : '0' ?></td>
      <td class="text-end"><?= money($j['precio_hallaca']) ?></td>
      <td class="text-end">
        <?= money($j['general'] ?? 0) ?>
@@ -45,6 +48,7 @@
      </td>
      <td class="text-end"><?= money($j['pagado'] ?? 0) ?></td>
      <td class="text-end"><?= money($j['pendiente'] ?? 0) ?></td>
+     <td class="text-end"><?php $ex = (float)($j['extra_cobro_usd'] ?? 0); echo $ex > 0.0001 ? money($ex) : '—'; ?></td>
    <td><?= status_badge($j['status']) ?></td>
    <td>
      <a class="btn btn-sm btn-outline-primary" href="<?= url('jornada_show',['id'=>$j['id']]) ?>">Ver</a>
@@ -83,10 +87,12 @@
      <td colspan="3" class="text-end">Totales</td>
      <td class="text-end"><?= (int)$sumRealizadas ?></td>
      <td class="text-end"><?= (int)$sumHall ?></td>
+     <td class="text-end"><?= (int)$sumHallPend ?></td>
      <td></td>
      <td class="text-end"><?= money($sumGeneral) ?></td>
      <td class="text-end"><?= money($sumPagado) ?></td>
      <td class="text-end"><?= money($sumPendiente) ?></td>
+     <td class="text-end"><?= $sumExtra > 0.0001 ? money($sumExtra) : '—' ?></td>
      <td colspan="2"></td>
    </tr>
  </tfoot>
