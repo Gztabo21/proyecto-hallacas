@@ -8,6 +8,14 @@ page_back('inventory_purchases', 'Compras y donaciones');
   <p class="text-muted small mb-2">Columnas: <code>fecha;donante;sku;cantidad;precio_bs;notas</code> (Excel a veces trunca el encabezado a <code>fech</code>; también vale). Fecha en <code>AAAA-MM-DD</code> o <code>DD/MM/AAAA</code>. <strong>sku</strong>: código del producto en inventario o <strong>id numérico</strong> (rubro 1, 2, 3…). Decimales con punto o coma. <strong>precio_bs</strong> vacío = 0. Se agrupa por fecha + donante.</p>
   <form method="post" action="<?= url('inventory_purchase_donations_import') ?>" enctype="multipart/form-data" class="d-flex flex-wrap align-items-end gap-2">
     <input type="hidden" name="csrf" value="<?= csrf_token() ?>">
+    <div style="min-width:14rem">
+      <?php
+      $selectId = 'donationImportJornada';
+      $selectName = 'jornada_id';
+      $selectedJornadaId = 0;
+      include BASE_PATH . '/app/views/inventory/_purchase_jornada_select.php';
+      ?>
+    </div>
     <div class="flex-grow-1" style="min-width:14rem">
       <label class="form-label small mb-0">Archivo CSV</label>
       <input type="file" name="csv" class="form-control form-control-sm" accept=".csv,text/csv" required>
@@ -20,6 +28,14 @@ page_back('inventory_purchases', 'Compras y donaciones');
 <form method="post" action="<?= url('inventory_purchase_store') ?>" class="card p-3 shadow-sm" id="purchaseForm">
   <input type="hidden" name="csrf" value="<?= csrf_token() ?>">
   <div class="row mb-3">
+    <div class="col-md-4">
+      <?php
+      $selectId = 'purchaseJornada';
+      $selectName = 'jornada_id';
+      $selectedJornadaId = 0;
+      include BASE_PATH . '/app/views/inventory/_purchase_jornada_select.php';
+      ?>
+    </div>
     <div class="col-md-4">
       <label class="form-label">Fecha de compra</label>
       <input type="date" name="fecha" class="form-control" required value="<?= date('Y-m-d') ?>">

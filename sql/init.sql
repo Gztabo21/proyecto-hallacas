@@ -136,6 +136,7 @@ CREATE TABLE IF NOT EXISTS inventory_products (
 CREATE TABLE IF NOT EXISTS inventory_purchases (
   id INT AUTO_INCREMENT PRIMARY KEY,
   fecha DATE NOT NULL,
+  jornada_id INT NULL,
   tasa DECIMAL(12,4) NOT NULL,
   notes TEXT NULL,
   etiquetas JSON NULL,
@@ -144,7 +145,9 @@ CREATE TABLE IF NOT EXISTS inventory_purchases (
   referencia VARCHAR(120) NULL,
   created_by INT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+  FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+  FOREIGN KEY (jornada_id) REFERENCES jornadas(id) ON DELETE RESTRICT,
+  KEY idx_purchase_jornada (jornada_id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS inventory_movements (

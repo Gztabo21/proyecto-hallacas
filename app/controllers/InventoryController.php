@@ -138,6 +138,56 @@ class InventoryController {
                 'ALTER TABLE inventory_purchases ADD COLUMN etiquetas JSON NULL'
             );
         }
+        if (!isset($cols['jornada_id'])) {
+            DB::query(
+                'ALTER TABLE inventory_purchases ADD COLUMN jornada_id INT NULL AFTER fecha'
+            );
+            try {
+                DB::query(
+                    'ALTER TABLE inventory_purchases ADD CONSTRAINT fk_purchase_jornada FOREIGN KEY (jornada_id) REFERENCES jornadas(id) ON DELETE RESTRICT'
+                );
+            } catch (PDOException) {
+                // índice/FK puede existir tras migración manual
+            }
+        }
+    }
+
+    /** @return list<array<string,mixed>> */
+    private static function jornadasForPurchases(): array {
+        if (Auth::isJornadaAdmin() && !Auth::isAdmin() && !Auth::isPurchaseAdmin()) {
+            $out = [];
+            foreach (Auth::jornadaIds() as $jid) {
+                $j = Jornada::find((int)$jid);
+                if ($j) {
+                    $out[] = $j;
+                }
+            }
+            return $out;
+        }
+        return Jornada::all();
+    }
+
+    /** @return int|null id válido o null si falló (flash + redirect ya enviados) */
+    private static function parseJornadaIdForPurchase(string $redirectRoute): ?int {
+        $jid = (int)($_POST['jornada_id'] ?? 0);
+        if ($jid <= 0) {
+            flash('error', 'Seleccione la jornada de la compra');
+            redirect($redirectRoute);
+            return null;
+        }
+        if (!Jornada::find($jid)) {
+            flash('error', 'Jornada no válida');
+            redirect($redirectRoute);
+            return null;
+        }
+        if (Auth::isJornadaAdmin() && !Auth::isAdmin() && !Auth::isPurchaseAdmin()) {
+            if (!in_array($jid, Auth::jornadaIds(), true)) {
+                flash('error', 'No autorizado para esa jornada');
+                redirect($redirectRoute);
+                return null;
+            }
+        }
+        return $jid;
     }
 
     /** @return array{fecha_desde:string,fecha_hasta:string,etiquetas:list<string>} */
@@ -558,6 +608,7 @@ class InventoryController {
         }
         self::ensurePurchaseColumns();
         $products = InventoryProduct::all();
+        $jornadasForPurchases = self::jornadasForPurchases();
         include BASE_PATH . '/app/views/inventory/purchase.php';
     }
 
@@ -571,6 +622,7 @@ class InventoryController {
         $compras = InventoryPurchase::allSummaries(false, $purchaseFilters);
         $donaciones = InventoryPurchase::allSummaries(true, $purchaseFilters);
         $etiquetaOptions = InventoryPurchase::allDistinctEtiquetas();
+        $jornadasForPurchases = self::jornadasForPurchases();
         include BASE_PATH . '/app/views/inventory/purchases.php';
     }
 
@@ -618,6 +670,10 @@ class InventoryController {
                 'referencia' => $purchase['referencia'],
                 'etiquetas' => InventoryPurchase::etiquetasList($purchase['etiquetas'] ?? null),
                 'etiquetas_text' => InventoryPurchase::etiquetasToInput($purchase['etiquetas'] ?? null),
+                'jornada_id' => isset($purchase['jornada_id']) && $purchase['jornada_id'] !== null
+                    ? (int)$purchase['jornada_id'] : null,
+                'jornada_name' => $purchase['jornada_name'] ?? null,
+                'jornada_fecha' => $purchase['jornada_fecha'] ?? null,
                 'created_by_name' => $purchase['created_by_name'] ?? null,
                 'total_bs' => round($totalBs, 2),
                 'total_usd' => $totalUsd,
@@ -666,6 +722,10 @@ class InventoryController {
         if ($esDonacion && $tasa <= 0) {
             $tasa = 0;
         }
+        $jornadaId = self::parseJornadaIdForPurchase('inventory_purchases');
+        if ($jornadaId === null) {
+            return;
+        }
         $lines = self::parsePurchaseLines($_POST);
         if ($lines === []) {
             flash('error', 'Indique al menos una línea válida');
@@ -677,6 +737,7 @@ class InventoryController {
                 $id,
                 [
                     'fecha' => $fecha,
+                    'jornada_id' => $jornadaId,
                     'tasa' => $tasa,
                     'notes' => $notes !== '' ? $notes : null,
                     'es_donacion' => $esDonacion,
@@ -738,6 +799,10 @@ class InventoryController {
         if ($esDonacion && $tasa <= 0) {
             $tasa = 0;
         }
+        $jornadaId = self::parseJornadaIdForPurchase('inventory_purchase');
+        if ($jornadaId === null) {
+            return;
+        }
         $lines = self::parsePurchaseLines($_POST);
         if (!$lines) {
             flash('error', 'Agregue al menos un producto a la compra');
@@ -748,6 +813,7 @@ class InventoryController {
             InventoryPurchase::create(
                 [
                     'fecha' => $fecha,
+                    'jornada_id' => $jornadaId,
                     'tasa' => $tasa,
                     'notes' => $notes !== '' ? $notes : null,
                     'es_donacion' => $esDonacion,
@@ -1118,6 +1184,10 @@ class InventoryController {
             redirect('inventory_purchase');
             return;
         }
+        $jornadaId = self::parseJornadaIdForPurchase('inventory_purchase');
+        if ($jornadaId === null) {
+            return;
+        }
         $userId = Auth::user()['id'] ?? null;
         $created = 0;
         foreach ($groups as $group) {
@@ -1125,6 +1195,7 @@ class InventoryController {
                 InventoryPurchase::create(
                     [
                         'fecha' => $group['fecha'],
+                        'jornada_id' => $jornadaId,
                         'tasa' => 0,
                         'notes' => 'Importación CSV donaciones',
                         'es_donacion' => true,

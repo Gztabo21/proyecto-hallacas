@@ -25,6 +25,7 @@ foreach ($rows as $r) {
     <tr>
       <th>#</th>
       <th>Fecha</th>
+      <th>Jornada</th>
       <?php if ($isDonation): ?>
       <th>Donante</th>
       <?php else: ?>
@@ -43,13 +44,20 @@ foreach ($rows as $r) {
   </thead>
   <tbody>
   <?php if ($rows === []): ?>
-    <tr><td colspan="12" class="text-center text-muted py-3">Sin registros</td></tr>
+    <tr><td colspan="13" class="text-center text-muted py-3">Sin registros</td></tr>
   <?php else: foreach ($rows as $r):
     $usd = InventoryPurchase::totalUsdForSummary($r);
   ?>
     <tr>
       <td><?= (int)$r['id'] ?></td>
       <td><?= h($r['fecha']) ?></td>
+      <td class="small"><?php
+        if (!empty($r['jornada_name'])) {
+            echo h($r['jornada_name'] . (!empty($r['jornada_fecha']) ? ' (' . $r['jornada_fecha'] . ')' : ''));
+        } else {
+            echo '—';
+        }
+      ?></td>
       <td><?= h($isDonation ? ($r['donante'] ?? '—') : ($r['referencia'] ?? '—')) ?></td>
       <td class="text-end"><?= (float)$r['tasa'] > 0 ? h(number_format((float)$r['tasa'], 4, '.', '')) : '—' ?></td>
       <td class="text-end"><?= (int)$r['line_count'] ?></td>
@@ -75,7 +83,7 @@ foreach ($rows as $r) {
   <?php if ($rows !== []): ?>
   <tfoot class="table-light fw-semibold">
     <tr>
-      <td colspan="4" class="text-end">Totales (<?= count($rows) ?> registro<?= count($rows) === 1 ? '' : 's' ?>)</td>
+      <td colspan="5" class="text-end">Totales (<?= count($rows) ?> registro<?= count($rows) === 1 ? '' : 's' ?>)</td>
       <td class="text-end"><?= (int)$sumLineas ?></td>
       <td class="text-end"><?= h(rtrim(rtrim(number_format($sumCantidad, 3, '.', ''), '0'), '.')) ?></td>
       <td class="text-end"><?= money($sumBs) ?></td>

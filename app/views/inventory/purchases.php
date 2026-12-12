@@ -83,6 +83,15 @@ include BASE_PATH . '/app/views/inventory/_purchases_table.php';
       </div>
       <div class="modal-body">
         <div class="row g-2 mb-3">
+          <div class="col-md-6">
+            <?php
+            $selectId = 'purchaseEditJornada';
+            $selectName = 'jornada_id';
+            $selectedJornadaId = 0;
+            $selectClass = 'form-select form-select-sm';
+            include BASE_PATH . '/app/views/inventory/_purchase_jornada_select.php';
+            ?>
+          </div>
           <div class="col-md-4">
             <label class="form-label">Fecha</label>
             <input type="date" name="fecha" id="purchaseEditFecha" class="form-control form-control-sm" required>
@@ -199,6 +208,11 @@ jQuery(function($) {
     var html = '<dl class="row small mb-3">';
     html += '<dt class="col-sm-3">#</dt><dd class="col-sm-9">' + p.id + '</dd>';
     html += '<dt class="col-sm-3">Fecha</dt><dd class="col-sm-9">' + escapeHtml(p.fecha) + '</dd>';
+    var jornadaLbl = '—';
+    if (p.jornada_name) {
+      jornadaLbl = escapeHtml(p.jornada_name) + (p.jornada_fecha ? ' (' + escapeHtml(p.jornada_fecha) + ')' : '');
+    }
+    html += '<dt class="col-sm-3">Jornada</dt><dd class="col-sm-9">' + jornadaLbl + '</dd>';
     if (p.es_donacion) {
       html += '<dt class="col-sm-3">Donante</dt><dd class="col-sm-9">' + escapeHtml(p.donante || '—') + '</dd>';
     } else {
@@ -247,6 +261,10 @@ jQuery(function($) {
     document.getElementById('purchaseEditEtiquetas').value = p.etiquetas_text || '';
     document.getElementById('purchaseEditDonante').value = p.donante || '';
     document.getElementById('purchaseEditReferencia').value = p.referencia || '';
+    var jSel = document.getElementById('purchaseEditJornada');
+    if (jSel) {
+      jSel.value = p.jornada_id ? String(p.jornada_id) : '';
+    }
     document.querySelectorAll('.purchase-field-donante').forEach(function(el) {
       el.classList.toggle('d-none', !p.es_donacion);
     });

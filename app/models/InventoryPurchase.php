@@ -97,6 +97,8 @@ class InventoryPurchase {
         return DB::query(
             "SELECT p.*,
                     u.name AS created_by_name,
+                    j.name AS jornada_name,
+                    j.fecha AS jornada_fecha,
                     COUNT(m.id) AS line_count,
                     COALESCE(SUM(m.cantidad), 0) AS total_cantidad,
                     COALESCE(SUM(m.cantidad * COALESCE(m.precio_bs, 0)), 0) AS total_bs,
@@ -106,6 +108,7 @@ class InventoryPurchase {
                     ), 0) AS total_usd_lines
              FROM inventory_purchases p
              LEFT JOIN users u ON u.id = p.created_by
+             LEFT JOIN jornadas j ON j.id = p.jornada_id
              LEFT JOIN inventory_movements m ON m.purchase_id = p.id AND m.tipo = 'compra'
              $where
              GROUP BY p.id
@@ -127,9 +130,10 @@ class InventoryPurchase {
 
     public static function find(int $id): ?array {
         $r = DB::query(
-            'SELECT p.*, u.name AS created_by_name
+            'SELECT p.*, u.name AS created_by_name, j.name AS jornada_name, j.fecha AS jornada_fecha
              FROM inventory_purchases p
              LEFT JOIN users u ON u.id = p.created_by
+             LEFT JOIN jornadas j ON j.id = p.jornada_id
              WHERE p.id = ?',
             [$id]
         )->fetch();
@@ -184,10 +188,12 @@ class InventoryPurchase {
                 ? trim((string)$header['referencia']) : null;
             $donante = $esDonacion && isset($header['donante']) && trim((string)$header['donante']) !== ''
                 ? trim((string)$header['donante']) : null;
+            self::assertJornadaId($header);
             DB::query(
-                'UPDATE inventory_purchases SET fecha = ?, tasa = ?, notes = ?, etiquetas = ?, es_donacion = ?, donante = ?, referencia = ? WHERE id = ?',
+                'UPDATE inventory_purchases SET fecha = ?, jornada_id = ?, tasa = ?, notes = ?, etiquetas = ?, es_donacion = ?, donante = ?, referencia = ? WHERE id = ?',
                 [
                     $header['fecha'],
+                    (int)$header['jornada_id'],
                     $header['tasa'],
                     $header['notes'] ?? null,
                     $header['etiquetas'] ?? null,
@@ -207,18 +213,39 @@ class InventoryPurchase {
         }
     }
 
+    private static function assertJornadaId(array $header): void {
+        $jid = (int)($header['jornada_id'] ?? 0);
+        if ($jid <= 0) {
+            throw new InvalidArgumentException('La jornada es obligatoria.');
+        }
+        if (!Jornada::find($jid)) {
+            throw new InvalidArgumentException('Jornada no válida.');
+        }
+    }
+
     public static function create(array $header, array $lines, ?int $userId): int {
         $pdo = DB::connect();
         $pdo->beginTransaction();
         try {
+            self::assertJornadaId($header);
             $esDonacion = !empty($header['es_donacion']) ? 1 : 0;
             $referencia = isset($header['referencia']) && $header['referencia'] !== ''
                 ? trim((string)$header['referencia']) : null;
             $donante = $esDonacion && isset($header['donante']) && trim((string)$header['donante']) !== ''
                 ? trim((string)$header['donante']) : null;
             DB::query(
-                'INSERT INTO inventory_purchases (fecha, tasa, notes, etiquetas, es_donacion, donante, referencia, created_by) VALUES (?,?,?,?,?,?,?,?)',
-                [$header['fecha'], $header['tasa'], $header['notes'] ?? null, $header['etiquetas'] ?? null, $esDonacion, $donante, $referencia, $userId]
+                'INSERT INTO inventory_purchases (fecha, jornada_id, tasa, notes, etiquetas, es_donacion, donante, referencia, created_by) VALUES (?,?,?,?,?,?,?,?,?)',
+                [
+                    $header['fecha'],
+                    (int)$header['jornada_id'],
+                    $header['tasa'],
+                    $header['notes'] ?? null,
+                    $header['etiquetas'] ?? null,
+                    $esDonacion,
+                    $donante,
+                    $referencia,
+                    $userId,
+                ]
             );
             $purchaseId = (int)$pdo->lastInsertId();
             self::insertLines($purchaseId, $header, $lines, $userId);
@@ -269,6 +296,7 @@ class InventoryPurchase {
                 'precio_bs' => $precioBs > 0 ? $precioBs : null,
                 'tasa' => isset($header['tasa']) && (float)$header['tasa'] > 0 ? (float)$header['tasa'] : null,
                 'fecha_ingreso' => $header['fecha'],
+                'jornada_id' => (int)$header['jornada_id'],
                 'purchase_id' => $purchaseId,
                 'notes' => $movNotes,
                 'created_by' => $userId,
