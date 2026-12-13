@@ -17,12 +17,14 @@
  <thead><tr><th>ID</th><th>Nombre</th><th>Fecha</th><th class="text-end">Hall. realizadas</th><th class="text-end">Hall. entreg.</th><th class="text-end">Hall. pend.</th><th class="text-end">Precio (USD)</th><th class="text-end">Total</th><th class="text-end">Cobrado (USD)</th><th class="text-end">Pendiente</th><th class="text-end" title="Cobro por encima del precio de la jornada">Ganancia</th><th>Estado</th><th>Acciones</th></tr></thead>
  <tbody>
  <?php
- $sumGeneral = $sumPagado = $sumPendiente = $sumHall = $sumRealizadas = 0;
+ $sumGeneral = $sumPagado = $sumPendiente = $sumHall = $sumHallPend = $sumExtra = $sumRealizadas = 0;
  foreach ($jornadas as $j):
    $sumGeneral += (float)($j['general'] ?? 0);
    $sumPagado += (float)($j['pagado'] ?? 0);
    $sumPendiente += (float)($j['pendiente'] ?? 0);
    $sumHall += (int)($j['hallacas_entregadas'] ?? 0);
+   $sumHallPend += (int)($j['hallacas_pendientes'] ?? 0);
+   $sumExtra += (float)($j['extra_cobro_usd'] ?? 0);
    if ($j['hallacas_realizadas'] !== null) {
        $sumRealizadas += (int)$j['hallacas_realizadas'];
    }
@@ -33,6 +35,7 @@
    <td><?= h($j['fecha']) ?></td>
      <td class="text-end"><?= $j['hallacas_realizadas'] !== null ? (int)$j['hallacas_realizadas'] : '—' ?></td>
      <td class="text-end"><?= (int)($j['hallacas_entregadas'] ?? 0) ?></td>
+     <td class="text-end"><?php $hp = (int)($j['hallacas_pendientes'] ?? 0); ?><?= $hp > 0 ? '<strong>' . $hp . '</strong>' : '0' ?></td>
      <td class="text-end"><?= money($j['precio_hallaca']) ?></td>
      <td class="text-end">
        <?= money($j['general'] ?? 0) ?>
@@ -45,6 +48,7 @@
      </td>
      <td class="text-end"><?= money($j['pagado'] ?? 0) ?></td>
      <td class="text-end"><?= money($j['pendiente'] ?? 0) ?></td>
+     <td class="text-end"><?php $ex = (float)($j['extra_cobro_usd'] ?? 0); echo $ex > 0.0001 ? money($ex) : '—'; ?></td>
    <td><?= status_badge($j['status']) ?></td>
    <td>
      <a class="btn btn-sm btn-outline-primary" href="<?= url('jornada_show',['id'=>$j['id']]) ?>">Ver</a>
@@ -83,10 +87,12 @@
      <td colspan="3" class="text-end">Totales</td>
      <td class="text-end"><?= (int)$sumRealizadas ?></td>
      <td class="text-end"><?= (int)$sumHall ?></td>
+     <td class="text-end"><?= (int)$sumHallPend ?></td>
      <td></td>
      <td class="text-end"><?= money($sumGeneral) ?></td>
      <td class="text-end"><?= money($sumPagado) ?></td>
      <td class="text-end"><?= money($sumPendiente) ?></td>
+     <td class="text-end"><?= $sumExtra > 0.0001 ? money($sumExtra) : '—' ?></td>
      <td colspan="2"></td>
    </tr>
  </tfoot>

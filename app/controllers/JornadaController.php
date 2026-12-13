@@ -58,6 +58,7 @@ class JornadaController {
         $totalesPagado = 0.0;
         $totalesPendiente = 0.0;
         $totalesHallacasEntregadas = 0;
+        $totalesHallacasPendientes = 0;
         $totalesHallacasRealizadas = 0;
         $jornadasSinTotalHechas = 0;
         foreach ($jornadas as $j) {
@@ -65,6 +66,7 @@ class JornadaController {
             $totalesPagado += (float)($j['pagado'] ?? 0);
             $totalesPendiente += (float)($j['pendiente'] ?? 0);
             $totalesHallacasEntregadas += (int)($j['hallacas_entregadas'] ?? 0);
+            $totalesHallacasPendientes += (int)($j['hallacas_pendientes'] ?? 0);
             if ($j['hallacas_realizadas'] !== null) {
                 $totalesHallacasRealizadas += (int)$j['hallacas_realizadas'];
             } else {
