@@ -74,10 +74,37 @@ if ($jornadaTabInventory) {
 }
 $jornadaReqTab = (string)($_GET['tab'] ?? '');
 $jornadaActiveTab = isset($jornadaTabLabels[$jornadaReqTab]) ? $jornadaReqTab : array_key_first($jornadaTabLabels);
-$distEstadoFilter = (string)($_GET['entrega_estado'] ?? '');
-if (!in_array($distEstadoFilter, ['pendiente', 'parcial', 'pagado'], true)) {
-    $distEstadoFilter = '';
+$distEstadosPermitidos = ['pendiente', 'parcial', 'pagado'];
+$distEstadoFilters = [];
+$distEstadoRaw = $_GET['entrega_estado'] ?? null;
+if ($distEstadoRaw !== null && $distEstadoRaw !== '') {
+    $distEstadoRawList = is_array($distEstadoRaw) ? $distEstadoRaw : [$distEstadoRaw];
+    foreach ($distEstadoRawList as $st) {
+        $st = (string)$st;
+        if ($st !== '' && in_array($st, $distEstadosPermitidos, true) && !in_array($st, $distEstadoFilters, true)) {
+            $distEstadoFilters[] = $st;
+        }
+    }
 }
+$distEstadoSel1 = $distEstadoFilters[0] ?? '';
+$distEstadoSel2 = $distEstadoFilters[1] ?? '';
+$distMissionFilter = (int)($_GET['dist_mission_id'] ?? 0);
+$distMisionesFiltro = [];
+foreach ($assigned as $jmDist) {
+    $midDist = (int)$jmDist['mission_id'];
+    if (Auth::isCoordinator() && !Auth::isAdmin() && Auth::missionId() !== $midDist) {
+        continue;
+    }
+    $distMisionesFiltro[] = $jmDist;
+}
+$distMisionIdsFiltro = array_map(static fn ($jmDist) => (int)$jmDist['mission_id'], $distMisionesFiltro);
+if ($distMissionFilter > 0 && !in_array($distMissionFilter, $distMisionIdsFiltro, true)) {
+    $distMissionFilter = 0;
+}
+$distFiltroActivo = $distMissionFilter > 0 || $distEstadoFilters !== [];
+$distEstadoFiltroLabel = $distEstadoFilters !== []
+    ? implode(' o ', array_map(static fn ($s) => ucfirst($s), $distEstadoFilters))
+    : '';
 $jornadaUseTabs = count($jornadaTabLabels) > 1;
 ?>
 <?php if ($jornadaUseTabs): ?>
@@ -623,17 +650,38 @@ jQuery(function($){
   <?php if ($jornadaUseTabs): ?><input type="hidden" name="tab" value="entregas"><?php endif; ?>
   <div class="row g-2 align-items-end">
     <div class="col-md-4 col-lg-3">
-      <label class="form-label small mb-0" for="distEstadoFilter">Estado de la entrega</label>
-      <select name="entrega_estado" id="distEstadoFilter" class="form-select form-select-sm">
-        <option value="" <?= $distEstadoFilter === '' ? 'selected' : '' ?>>Todos</option>
-        <option value="pendiente" <?= $distEstadoFilter === 'pendiente' ? 'selected' : '' ?>>Pendiente</option>
-        <option value="parcial" <?= $distEstadoFilter === 'parcial' ? 'selected' : '' ?>>Parcial</option>
-        <option value="pagado" <?= $distEstadoFilter === 'pagado' ? 'selected' : '' ?>>Pagado</option>
+      <label class="form-label small mb-0" for="distMissionFilter">Misión</label>
+      <select name="dist_mission_id" id="distMissionFilter" class="form-select form-select-sm">
+        <option value="" <?= $distMissionFilter === 0 ? 'selected' : '' ?>>Todas</option>
+        <?php foreach ($distMisionesFiltro as $jmDist): ?>
+        <option value="<?= (int)$jmDist['mission_id'] ?>" <?= $distMissionFilter === (int)$jmDist['mission_id'] ? 'selected' : '' ?>><?= h($jmDist['mission_name']) ?></option>
+        <?php endforeach; ?>
       </select>
+    </div>
+    <div class="col-md-3 col-lg-2">
+      <label class="form-label small mb-0" for="distEstadoFilter1">Estado (1)</label>
+      <select name="entrega_estado[]" id="distEstadoFilter1" class="form-select form-select-sm">
+        <option value="" <?= $distEstadoSel1 === '' ? 'selected' : '' ?>>Cualquiera</option>
+        <option value="pendiente" <?= $distEstadoSel1 === 'pendiente' ? 'selected' : '' ?>>Pendiente</option>
+        <option value="parcial" <?= $distEstadoSel1 === 'parcial' ? 'selected' : '' ?>>Parcial</option>
+        <option value="pagado" <?= $distEstadoSel1 === 'pagado' ? 'selected' : '' ?>>Pagado</option>
+      </select>
+    </div>
+    <div class="col-md-3 col-lg-2">
+      <label class="form-label small mb-0" for="distEstadoFilter2">Estado (2)</label>
+      <select name="entrega_estado[]" id="distEstadoFilter2" class="form-select form-select-sm">
+        <option value="" <?= $distEstadoSel2 === '' ? 'selected' : '' ?>>Cualquiera</option>
+        <option value="pendiente" <?= $distEstadoSel2 === 'pendiente' ? 'selected' : '' ?>>Pendiente</option>
+        <option value="parcial" <?= $distEstadoSel2 === 'parcial' ? 'selected' : '' ?>>Parcial</option>
+        <option value="pagado" <?= $distEstadoSel2 === 'pagado' ? 'selected' : '' ?>>Pagado</option>
+      </select>
+    </div>
+    <div class="col-12 col-lg">
+      <p class="small text-muted mb-1">Si elige dos estados, se muestran entregas en cualquiera de ellos.</p>
     </div>
     <div class="col-auto d-flex flex-wrap gap-2">
       <button type="submit" class="btn btn-primary btn-sm">Filtrar</button>
-      <?php if ($distEstadoFilter !== ''): ?>
+      <?php if ($distFiltroActivo): ?>
       <a class="btn btn-outline-secondary btn-sm" href="<?= url('jornada_show', array_filter(['id' => (int)$jornada['id'], 'tab' => $jornadaUseTabs ? 'entregas' : null])) ?>">Quitar filtro</a>
       <?php endif; ?>
     </div>
@@ -646,6 +694,9 @@ jQuery(function($){
 <?php foreach ($assigned as $jm):
   $mid = (int)$jm['mission_id'];
   if (Auth::isCoordinator() && !Auth::isAdmin() && Auth::missionId() !== $mid) continue;
+  if ($distMissionFilter > 0 && $mid !== $distMissionFilter) {
+      continue;
+  }
   $members = $membersByMission[$mid] ?? User::distributionRecipientsForMission($mid);
   // delivered totals
   $deliv = DB::query('SELECT COALESCE(SUM(hallacas_entregadas),0) s, COALESCE(SUM(hallacas_pagadas),0) p, COALESCE(SUM(monto_pagado),0) mp FROM entregas WHERE jornada_id=? AND mission_id=?', [(int)$jornada['id'],$mid])->fetch();
@@ -661,12 +712,12 @@ jQuery(function($){
       if (!$ent || (int)$ent['mission_id'] !== $mid) {
           continue;
       }
-      if ($distEstadoFilter !== '' && (string)($ent['status'] ?? '') !== $distEstadoFilter) {
+      if ($distEstadoFilters !== [] && !in_array((string)($ent['status'] ?? ''), $distEstadoFilters, true)) {
           continue;
       }
       $membersConEntrega[] = $mem;
   }
-  if ($distEstadoFilter !== '' && $membersConEntrega === []) {
+  if ($distEstadoFilters !== [] && $membersConEntrega === []) {
       continue;
   }
   $distribucionEstadoHayResultados = true;
@@ -702,8 +753,8 @@ jQuery(function($){
      <thead><tr><th>Miembro</th><th>Entregadas</th><th>Pagadas</th><th>Pendientes</th><th>Estado</th><th>Monto pagado</th><th>Acciones</th></tr></thead>
      <tbody>
      <?php if (empty($membersConEntrega)): ?>
-      <tr><td colspan="7" class="text-muted text-center small py-3"><?= $distEstadoFilter !== ''
-          ? 'Nadie con entregas en estado «' . h(ucfirst($distEstadoFilter)) . '» en esta misión.'
+      <tr><td colspan="7" class="text-muted text-center small py-3"><?= $distEstadoFilters !== []
+          ? 'Nadie con entregas en estado «' . h($distEstadoFiltroLabel) . '» en esta misión.'
           : 'Nadie con entregas en esta misión. Use «Distribuir hallacas» arriba.' ?></td></tr>
      <?php endif; ?>
      <?php foreach ($membersConEntrega as $mem):
@@ -743,8 +794,8 @@ jQuery(function($){
  </div>
 </div>
 <?php endforeach; ?>
-<?php if ($distEstadoFilter !== '' && !$distribucionEstadoHayResultados): ?>
-<div class="alert alert-secondary mb-0">No hay entregas con estado «<?= h(ucfirst($distEstadoFilter)) ?>» en esta jornada.</div>
+<?php if ($distFiltroActivo && !$distribucionEstadoHayResultados): ?>
+<div class="alert alert-secondary mb-0">No hay entregas que coincidan con los filtros<?= $distEstadoFiltroLabel !== '' ? ' (estados: «' . h($distEstadoFiltroLabel) . '»)' : '' ?>.</div>
 <?php endif; ?>
 </div>
 <?php if ($jornadaUseTabs && $jornadaTabEntregas): ?></div><?php endif; ?>
@@ -1038,7 +1089,12 @@ include BASE_PATH . '/app/views/payments/_panel.php';
       u.searchParams.set('id', String(jid));
       u.searchParams.set('tab', tab);
       if (tab !== 'entregas') {
-        u.searchParams.delete('entrega_estado');
+        u.searchParams.delete('dist_mission_id');
+        var keysToDrop = [];
+        u.searchParams.forEach(function(_v, k){
+          if (k === 'entrega_estado' || k.indexOf('entrega_estado[') === 0) keysToDrop.push(k);
+        });
+        keysToDrop.forEach(function(k){ u.searchParams.delete(k); });
       }
       history.replaceState(null, '', u.pathname + '?' + u.searchParams.toString());
     });
