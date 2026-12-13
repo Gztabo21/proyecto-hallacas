@@ -48,8 +48,216 @@ class PaymentController {
         if (Auth::isCoordinator() && !Auth::isAdmin()) {
             $w .= ' AND e.mission_id = ?';
             $p[] = Auth::missionId();
+        } elseif (Auth::isJornadaAdmin() && !Auth::isAdmin()) {
+            $ids = Auth::jornadaIds();
+            if ($ids === []) {
+                $w .= ' AND 1=0';
+            } else {
+                $w .= ' AND e.jornada_id IN (' . implode(',', array_map('intval', $ids)) . ')';
+            }
         }
         return [$w, $p];
+    }
+
+    /** @return list<array<string,mixed>> */
+    public static function fetchHistorialPagosForReport(array $historialFilters): array {
+        [$w2, $p2] = self::historialWhereSql($historialFilters);
+        return DB::query(
+            "SELECT p.*, e.id AS entrega_id, e.mission_id, e.jornada_id, e.member_id,
+                    u.name AS member_name, m.name AS mission_name, j.name AS jornada_name, j.fecha AS jornada_fecha,
+                    uc.name AS creado_por, ucf.name AS confirmado_por_name
+             FROM pagos p
+             JOIN entregas e ON e.id=p.entrega_id
+             JOIN users u ON u.id=e.member_id
+             JOIN missions m ON m.id=e.mission_id
+             JOIN jornadas j ON j.id=e.jornada_id
+             LEFT JOIN users uc ON uc.id=p.created_by
+             LEFT JOIN users ucf ON ucf.id=p.confirmado_por
+             $w2
+             ORDER BY j.fecha DESC, j.name, m.name, COALESCE(p.fecha_pago, p.fecha) DESC, p.id DESC",
+            $p2
+        )->fetchAll();
+    }
+
+    /**
+     * @param array{jornada_id:?int,mission_id:?int,member_id:?int,referencia:string} $historialFilters
+     * @return array{resumen:list<array<string,mixed>>,blocks:list<array<string,mixed>>,totales:array<string,mixed>}
+     */
+    private static function buildHistorialPdfPayload(array $rows): array {
+        $resumenMap = [];
+        $blocks = [];
+        $totales = [
+            'pagos' => 0,
+            'hallacas' => 0,
+            'usd' => 0.0,
+            'usd_parcial' => false,
+            'confirmados' => 0,
+            'pendientes' => 0,
+        ];
+        foreach ($rows as $p) {
+            $jid = (int)$p['jornada_id'];
+            $mid = (int)$p['mission_id'];
+            $key = $jid . '-' . $mid;
+            if (!isset($resumenMap[$key])) {
+                $resumenMap[$key] = [
+                    'jornada_name' => (string)$p['jornada_name'],
+                    'jornada_fecha' => (string)($p['jornada_fecha'] ?? ''),
+                    'mission_name' => (string)$p['mission_name'],
+                    'pagos' => 0,
+                    'hallacas' => 0,
+                    'usd' => 0.0,
+                    'usd_parcial' => false,
+                    'confirmados' => 0,
+                    'pendientes' => 0,
+                ];
+            }
+            $resumenMap[$key]['pagos']++;
+            $h = (int)$p['hallacas'];
+            $resumenMap[$key]['hallacas'] += $h;
+            $totales['pagos']++;
+            $totales['hallacas'] += $h;
+            $usd = Pago::montoUsd($p);
+            if ($usd !== null) {
+                $resumenMap[$key]['usd'] += $usd;
+                $totales['usd'] += $usd;
+            } else {
+                $resumenMap[$key]['usd_parcial'] = true;
+                $totales['usd_parcial'] = true;
+            }
+            $st = (string)($p['status'] ?? '');
+            if ($st === 'confirmado') {
+                $resumenMap[$key]['confirmados']++;
+                $totales['confirmados']++;
+            } elseif ($st === 'pendiente') {
+                $resumenMap[$key]['pendientes']++;
+                $totales['pendientes']++;
+            }
+
+            if (!isset($blocks[$jid])) {
+                $blocks[$jid] = [
+                    'jornada_name' => (string)$p['jornada_name'],
+                    'jornada_fecha' => (string)($p['jornada_fecha'] ?? ''),
+                    'missions' => [],
+                ];
+            }
+            if (!isset($blocks[$jid]['missions'][$mid])) {
+                $blocks[$jid]['missions'][$mid] = [
+                    'mission_name' => (string)$p['mission_name'],
+                    'rows' => [],
+                ];
+            }
+            $blocks[$jid]['missions'][$mid]['rows'][] = $p;
+        }
+        $resumen = array_values($resumenMap);
+        usort($resumen, static function ($a, $b) {
+            $c = strcmp((string)$b['jornada_fecha'], (string)$a['jornada_fecha']);
+            return $c !== 0 ? $c : strcmp((string)$a['mission_name'], (string)$b['mission_name']);
+        });
+        $blockList = [];
+        foreach ($blocks as $block) {
+            $block['missions'] = array_values($block['missions']);
+            $blockList[] = $block;
+        }
+        return ['resumen' => $resumen, 'blocks' => $blockList, 'totales' => $totales];
+    }
+
+    /** @param array{jornada_id:?int,mission_id:?int,member_id:?int,referencia:string} $historialFilters */
+    private static function historialFilterLabels(array $historialFilters): array {
+        $jLabel = 'Todas';
+        $mLabel = 'Todas';
+        $memberLabel = 'Todos';
+        if (!empty($historialFilters['jornada_id'])) {
+            $j = Jornada::find((int)$historialFilters['jornada_id']);
+            if ($j) {
+                $jLabel = $j['name'] . ' (' . $j['fecha'] . ')';
+            }
+        }
+        if (!empty($historialFilters['mission_id'])) {
+            foreach (Mission::all(true) as $m) {
+                if ((int)$m['id'] === (int)$historialFilters['mission_id']) {
+                    $mLabel = $m['name'];
+                    break;
+                }
+            }
+        }
+        if (!empty($historialFilters['member_id'])) {
+            $u = User::find((int)$historialFilters['member_id']);
+            if ($u) {
+                $memberLabel = $u['name'];
+            }
+        }
+        $ref = trim((string)($historialFilters['referencia'] ?? ''));
+        return [
+            'jornada' => $jLabel,
+            'mision' => $mLabel,
+            'miembro' => $memberLabel,
+            'referencia' => $ref !== '' ? $ref : 'Cualquiera',
+        ];
+    }
+
+    public static function historialPdf(): void {
+        require_login();
+        if (!self::canAccessPaymentsModule()) {
+            http_response_code(403);
+            die('Acceso denegado.');
+        }
+        Pago::ensureSchema();
+        $historialFilters = self::historialFiltersFromRequest();
+        $embedJid = (int)($_GET['id'] ?? 0);
+        $returnRoute = 'payments';
+        $returnParams = [];
+        if ($embedJid > 0) {
+            if (Auth::isJornadaAdmin() && !in_array($embedJid, Auth::jornadaIds(), true) && !Auth::isAdmin()) {
+                http_response_code(403);
+                die('Acceso denegado.');
+            }
+            if (empty($historialFilters['jornada_id'])) {
+                $historialFilters['jornada_id'] = $embedJid;
+            }
+            $returnRoute = 'jornada_show';
+            $returnParams = ['id' => $embedJid, 'tab' => 'pagos'];
+        }
+        foreach (['hist_jornada_id', 'hist_mission_id', 'hist_member_id', 'hist_referencia'] as $hk) {
+            $v = match ($hk) {
+                'hist_jornada_id' => $historialFilters['jornada_id'],
+                'hist_mission_id' => $historialFilters['mission_id'],
+                'hist_member_id' => $historialFilters['member_id'],
+                default => $historialFilters['referencia'] !== '' ? $historialFilters['referencia'] : null,
+            };
+            if ($v !== null && $v !== '') {
+                $returnParams[$hk] = $v;
+            }
+        }
+
+        if (!class_exists(\Dompdf\Dompdf::class)) {
+            flash('error', 'PDF no disponible: falta vendor/autoload.php. Con Docker: docker compose up -d --build (o docker compose exec app composer install).');
+            redirect($returnRoute, $returnParams);
+            return;
+        }
+
+        $rows = self::fetchHistorialPagosForReport($historialFilters);
+        $payload = self::buildHistorialPdfPayload($rows);
+        $resumen = $payload['resumen'];
+        $jornadaBlocks = $payload['blocks'];
+        $totales = $payload['totales'];
+        $filterLabels = self::historialFilterLabels($historialFilters);
+        $generatedAt = date('Y-m-d H:i');
+        $pdfTitle = $embedJid > 0 ? 'Historial de pagos — jornada' : 'Historial de pagos';
+
+        ob_start();
+        include BASE_PATH . '/app/views/payments/pdf_historial.php';
+        $html = ob_get_clean();
+
+        $options = new \Dompdf\Options();
+        $options->set('isRemoteEnabled', false);
+        $options->set('defaultFont', 'DejaVu Sans');
+        $dompdf = new \Dompdf\Dompdf($options);
+        $dompdf->loadHtml($html);
+        $dompdf->setPaper('A4', 'landscape');
+        $dompdf->render();
+        $fname = 'historial-pagos-' . date('Y-m-d') . '.pdf';
+        $dompdf->stream($fname, ['Attachment' => true]);
+        exit;
     }
 
     /**

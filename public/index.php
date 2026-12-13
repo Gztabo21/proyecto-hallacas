@@ -198,6 +198,9 @@ switch ($route) {
     case 'payment_historial':
         PaymentController::historialFragment();
         break;
+    case 'payments_historial_pdf':
+        PaymentController::historialPdf();
+        break;
     case 'payment_method_store':
         PaymentController::storeMethod();
         break;

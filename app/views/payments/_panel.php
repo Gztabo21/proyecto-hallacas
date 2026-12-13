@@ -191,8 +191,18 @@ $historialPagination = [
         <?php endforeach; ?>
       </select>
     </div>
-    <div class="col-md-2">
+    <div class="col-md-2 d-flex flex-column gap-1">
       <button type="button" class="btn btn-sm btn-outline-secondary w-100" id="paymentHistClear">Limpiar</button>
+      <?php
+        $histPdfParams = array_filter([
+            'hist_jornada_id' => $histJ ?: ($returnJornadaId ?: null),
+            'hist_mission_id' => $histM ?: null,
+            'hist_member_id' => $histMember ?: null,
+            'hist_referencia' => $histRef !== '' ? $histRef : null,
+            'id' => $returnJornadaId ?: null,
+        ], static fn ($v) => $v !== null && $v !== '');
+      ?>
+      <a class="btn btn-sm btn-outline-danger w-100" id="paymentHistPdf" href="<?= url('payments_historial_pdf', $histPdfParams) ?>">PDF historial</a>
     </div>
   </div>
   <p class="text-muted small mb-0 mt-2">La referencia busca coincidencia exacta o por <strong>últimos dígitos</strong> mientras escribe.</p>
@@ -244,6 +254,15 @@ $historialPagination = [
     });
   }
 
+  function updateHistPdfLink() {
+    var link = document.getElementById('paymentHistPdf');
+    if (!link) return;
+    var params = new URLSearchParams(new FormData(form));
+    params.delete('embed_route');
+    params.set('r', 'payments_historial_pdf');
+    link.href = window.location.pathname + '?' + params.toString();
+  }
+
   function syncUrl(page) {
     if (typeof history.replaceState !== 'function') return;
     var params = new URLSearchParams(window.location.search);
@@ -255,6 +274,7 @@ $historialPagination = [
     });
     if (page && page > 1) params.set('pr', String(page)); else params.delete('pr');
     history.replaceState(null, '', window.location.pathname + '?' + params.toString());
+    updateHistPdfLink();
   }
 
   function bindHistorialPagination() {
@@ -296,6 +316,7 @@ $historialPagination = [
   }
 
   bindHistorialPagination();
+  updateHistPdfLink();
 })();
 </script>
 
