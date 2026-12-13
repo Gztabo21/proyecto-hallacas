@@ -231,6 +231,12 @@ switch ($route) {
     case 'reports_pdf':
         ReportController::pdf();
         break;
+    case 'reports_distribucion_pdf':
+        ReportController::distribucionPdf();
+        break;
+    case 'jornada_distribucion_pdf':
+        ReportController::jornadaDistribucionPdf();
+        break;
     case 'inventory':
         InventoryController::index();
         break;

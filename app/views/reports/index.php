@@ -1,7 +1,74 @@
 <?php include BASE_PATH . '/app/views/partials/header.php';
+$canSummary = Auth::isAdmin() || Auth::isCoordinator();
 page_back('dashboard', 'Volver al dashboard');
+$distEstadoSel1 = $distEstadoParsed['sel1'] ?? '';
+$distEstadoSel2 = $distEstadoParsed['sel2'] ?? '';
+$distEstadoFilters = $distEstadoParsed['estados'] ?? [];
+$distMissionFilter = distribucion_mission_id_from_request();
 ?>
 <h2>Reportes</h2>
+
+<h5 class="mt-2">Distribución por estado (PDF)</h5>
+<p class="text-muted small">Reporte general por jornadas y misiones. Opcionalmente limite jornada, misión y hasta dos estados de entrega.</p>
+<form method="get" action="<?= url('reports') ?>" class="card p-3 mb-4">
+  <input type="hidden" name="r" value="reports">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label">Jornada</label>
+      <select name="jornada_id" class="form-select form-select-sm">
+        <option value="">Todas</option>
+        <?php foreach ($jornadas as $j): ?>
+        <option value="<?= (int)$j['id'] ?>" <?= (isset($_GET['jornada_id']) && (int)$_GET['jornada_id'] === (int)$j['id']) ? 'selected' : '' ?>><?= h($j['name'] . ' (' . $j['fecha'] . ')') ?></option>
+        <?php endforeach; ?>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">Misión</label>
+      <select name="mission_id" class="form-select form-select-sm">
+        <option value="">Todas</option>
+        <?php foreach ($missions as $m): ?>
+        <?php if (!Auth::isAdmin() && Auth::isCoordinator() && (int)$m['id'] !== (int)Auth::missionId()) continue; ?>
+        <option value="<?= (int)$m['id'] ?>" <?= $distMissionFilter === (int)$m['id'] ? 'selected' : '' ?>><?= h($m['name']) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label">Estado (1)</label>
+      <select name="entrega_estado[]" class="form-select form-select-sm">
+        <option value="" <?= $distEstadoSel1 === '' ? 'selected' : '' ?>>Cualquiera</option>
+        <option value="pendiente" <?= $distEstadoSel1 === 'pendiente' ? 'selected' : '' ?>>Pendiente</option>
+        <option value="parcial" <?= $distEstadoSel1 === 'parcial' ? 'selected' : '' ?>>Parcial</option>
+        <option value="pagado" <?= $distEstadoSel1 === 'pagado' ? 'selected' : '' ?>>Pagado</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label">Estado (2)</label>
+      <select name="entrega_estado[]" class="form-select form-select-sm">
+        <option value="" <?= $distEstadoSel2 === '' ? 'selected' : '' ?>>Cualquiera</option>
+        <option value="pendiente" <?= $distEstadoSel2 === 'pendiente' ? 'selected' : '' ?>>Pendiente</option>
+        <option value="parcial" <?= $distEstadoSel2 === 'parcial' ? 'selected' : '' ?>>Parcial</option>
+        <option value="pagado" <?= $distEstadoSel2 === 'pagado' ? 'selected' : '' ?>>Pagado</option>
+      </select>
+    </div>
+    <div class="col-md-2 d-flex align-items-end">
+      <?php
+        $distPdfParams = [];
+        if (!empty($_GET['jornada_id'])) {
+            $distPdfParams['jornada_id'] = (int)$_GET['jornada_id'];
+        }
+        if ($distMissionFilter > 0) {
+            $distPdfParams['mission_id'] = $distMissionFilter;
+        }
+        foreach ($distEstadoFilters as $st) {
+            $distPdfParams['entrega_estado'][] = $st;
+        }
+      ?>
+      <a class="btn btn-outline-danger w-100" href="<?= url('reports_distribucion_pdf', $distPdfParams) ?>">PDF general</a>
+    </div>
+  </div>
+</form>
+
+<?php if ($canSummary): ?>
 <form method="get" action="<?= url('reports') ?>" class="card p-3 mb-3">
   <input type="hidden" name="r" value="reports">
   <div class="row g-2">
@@ -108,4 +175,5 @@ page_back('dashboard', 'Volver al dashboard');
  </tfoot>
 </table>
 </div>
+<?php endif; ?>
 <?php include BASE_PATH . '/app/views/partials/footer.php'; ?>

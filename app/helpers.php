@@ -98,6 +98,41 @@ function price_for_jornada(array $jornada): float {
     if ($p <= 0) $p = (float)setting('precio_hallaca', DEFAULT_PRICE);
     return $p;
 }
+/** @return array{estados:list<string>,sel1:string,sel2:string} */
+function entrega_estado_filters_from_request(): array {
+    $permitidos = ['pendiente', 'parcial', 'pagado'];
+    $estados = [];
+    $raw = $_GET['entrega_estado'] ?? null;
+    if ($raw !== null && $raw !== '') {
+        $list = is_array($raw) ? $raw : [$raw];
+        foreach ($list as $st) {
+            $st = (string)$st;
+            if ($st !== '' && in_array($st, $permitidos, true) && !in_array($st, $estados, true)) {
+                $estados[] = $st;
+            }
+        }
+    }
+    return [
+        'estados' => $estados,
+        'sel1' => $estados[0] ?? '',
+        'sel2' => $estados[1] ?? '',
+    ];
+}
+
+function entrega_estado_filtro_label(array $estados): string {
+    return $estados !== [] ? implode(' o ', array_map(static fn ($s) => ucfirst($s), $estados)) : 'Todos';
+}
+
+function distribucion_mission_id_from_request(): int {
+    if (isset($_GET['dist_mission_id']) && $_GET['dist_mission_id'] !== '') {
+        return (int)$_GET['dist_mission_id'];
+    }
+    if (isset($_GET['mission_id']) && $_GET['mission_id'] !== '') {
+        return (int)$_GET['mission_id'];
+    }
+    return 0;
+}
+
 function status_badge(string $status): string {
     $map = [
         'pendiente' => 'danger',

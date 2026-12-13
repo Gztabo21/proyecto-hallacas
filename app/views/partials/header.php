@@ -49,7 +49,7 @@
         <?php if (Auth::can('pagos', 'create') || Auth::can('pagos', 'edit') || Auth::isAdmin()): ?>
         <li class="nav-item"><a class="nav-link" href="<?= url('payments') ?>">Pagos</a></li>
         <?php endif; ?>
-        <?php if (Auth::isAdmin() || Auth::isCoordinator()): ?>
+        <?php if (Auth::isAdmin() || Auth::isCoordinator() || Auth::isJornadaAdmin()): ?>
         <li class="nav-item"><a class="nav-link" href="<?= url('reports') ?>">Reportes</a></li>
         <?php endif; ?>
         <?php else: ?>

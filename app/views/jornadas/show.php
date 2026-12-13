@@ -74,21 +74,11 @@ if ($jornadaTabInventory) {
 }
 $jornadaReqTab = (string)($_GET['tab'] ?? '');
 $jornadaActiveTab = isset($jornadaTabLabels[$jornadaReqTab]) ? $jornadaReqTab : array_key_first($jornadaTabLabels);
-$distEstadosPermitidos = ['pendiente', 'parcial', 'pagado'];
-$distEstadoFilters = [];
-$distEstadoRaw = $_GET['entrega_estado'] ?? null;
-if ($distEstadoRaw !== null && $distEstadoRaw !== '') {
-    $distEstadoRawList = is_array($distEstadoRaw) ? $distEstadoRaw : [$distEstadoRaw];
-    foreach ($distEstadoRawList as $st) {
-        $st = (string)$st;
-        if ($st !== '' && in_array($st, $distEstadosPermitidos, true) && !in_array($st, $distEstadoFilters, true)) {
-            $distEstadoFilters[] = $st;
-        }
-    }
-}
-$distEstadoSel1 = $distEstadoFilters[0] ?? '';
-$distEstadoSel2 = $distEstadoFilters[1] ?? '';
-$distMissionFilter = (int)($_GET['dist_mission_id'] ?? 0);
+$distEstadoParsed = entrega_estado_filters_from_request();
+$distEstadoFilters = $distEstadoParsed['estados'];
+$distEstadoSel1 = $distEstadoParsed['sel1'];
+$distEstadoSel2 = $distEstadoParsed['sel2'];
+$distMissionFilter = distribucion_mission_id_from_request();
 $distMisionesFiltro = [];
 foreach ($assigned as $jmDist) {
     $midDist = (int)$jmDist['mission_id'];
@@ -102,9 +92,7 @@ if ($distMissionFilter > 0 && !in_array($distMissionFilter, $distMisionIdsFiltro
     $distMissionFilter = 0;
 }
 $distFiltroActivo = $distMissionFilter > 0 || $distEstadoFilters !== [];
-$distEstadoFiltroLabel = $distEstadoFilters !== []
-    ? implode(' o ', array_map(static fn ($s) => ucfirst($s), $distEstadoFilters))
-    : '';
+$distEstadoFiltroLabel = entrega_estado_filtro_label($distEstadoFilters);
 $jornadaUseTabs = count($jornadaTabLabels) > 1;
 ?>
 <?php if ($jornadaUseTabs): ?>
@@ -679,10 +667,22 @@ jQuery(function($){
     <div class="col-12 col-lg">
       <p class="small text-muted mb-1">Si elige dos estados, se muestran entregas en cualquiera de ellos.</p>
     </div>
-    <div class="col-auto d-flex flex-wrap gap-2">
+    <div class="col-auto d-flex flex-wrap gap-2 align-items-end">
       <button type="submit" class="btn btn-primary btn-sm">Filtrar</button>
       <?php if ($distFiltroActivo): ?>
       <a class="btn btn-outline-secondary btn-sm" href="<?= url('jornada_show', array_filter(['id' => (int)$jornada['id'], 'tab' => $jornadaUseTabs ? 'entregas' : null])) ?>">Quitar filtro</a>
+      <?php endif; ?>
+      <?php if (ReportController::canAccessDistribucionReports()): ?>
+      <?php
+        $distPdfParams = ['id' => (int)$jornada['id']];
+        if ($distMissionFilter > 0) {
+            $distPdfParams['dist_mission_id'] = $distMissionFilter;
+        }
+        foreach ($distEstadoFilters as $st) {
+            $distPdfParams['entrega_estado'][] = $st;
+        }
+      ?>
+      <a class="btn btn-outline-danger btn-sm" href="<?= url('jornada_distribucion_pdf', $distPdfParams) ?>">PDF jornada</a>
       <?php endif; ?>
     </div>
   </div>
